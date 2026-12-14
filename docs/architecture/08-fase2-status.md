@@ -1,11 +1,12 @@
 # Fase 2 — Status — Musicalizar - Abda
 
-**Status:** GATE FASE 2 VERDE (`./scripts/test-all.sh`)
+> **Histórico.** UI atual: React + Ant Design (`apps/web`); API: FastAPI (`services/api`).
 
-## Entregue
+**Status:** GATE FASE 2 VERDE (época NestJS/Flutter) · validação atual: `./scripts/test-all.sh`
 
-- UI: turmas (detalhe + matrícula), alunos CRUD leve, frequência do dia, avaliação, avisos WhatsApp + resumo de jobs
-- API: PATCH students, list enrollments/attendance, PATCH enrollment status
-- WhatsApp Cloud API adapter (`WHATSAPP_GATEWAY=cloud`) + fake nos testes
-- `scripts/build-release.sh` para builds nativos
-- RLS Postgres: adiado de propósito (suite anti-IDOR mantida)
+## Entregue (na época)
+
+- UI: turmas, alunos, frequência, avaliação, avisos WhatsApp
+- API: students/enrollments/attendance
+- WhatsApp gateway fake/cloud
+- RLS Postgres: adiado de propósito

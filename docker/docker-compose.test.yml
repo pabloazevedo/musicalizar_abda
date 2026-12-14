@@ -27,57 +27,15 @@ services:
 
   api-build:
     build:
-      context: ../services/api
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: services/api/Dockerfile
     image: musicalizar-abda-api:test
-    entrypoint: ["node", "-e", "process.exit(0)"]
+    entrypoint: ["python", "-c", "from app.core.version import get_version; print(get_version())"]
 
   api-unit:
     image: musicalizar-abda-api:test
     working_dir: /app
     environment:
-      NODE_ENV: test
       JWT_ACCESS_SECRET: test-access
-      JWT_REFRESH_SECRET: test-refresh
-    entrypoint: ["npm", "run", "test:unit"]
-
-  api-integration:
-    image: musicalizar-abda-api:test
-    working_dir: /app
-    environment:
-      NODE_ENV: test
-      JWT_ACCESS_SECRET: test-access
-      JWT_REFRESH_SECRET: test-refresh
-      DATABASE_URL: postgresql://musicalizar:musicalizar@db-test:5432/musicalizar_test?schema=public
-    depends_on:
-      db-test:
-        condition: service_healthy
-    entrypoint: ["npm", "run", "test:integration"]
-
-  api-security:
-    image: musicalizar-abda-api:test
-    working_dir: /app
-    environment:
-      NODE_ENV: test
-      JWT_ACCESS_SECRET: test-access
-      JWT_REFRESH_SECRET: test-refresh
-      DATABASE_URL: postgresql://musicalizar:musicalizar@db-test:5432/musicalizar_test?schema=public
-    depends_on:
-      db-test:
-        condition: service_healthy
-    entrypoint: ["npm", "run", "test:security"]
-
-  flutter-test:
-    image: ghcr.io/cirruslabs/flutter:stable
-    working_dir: /app
-    volumes:
-      - ../apps/mobile:/app
-    entrypoint: ["/bin/bash", "-lc"]
-    command:
-      - |
-        set -euo pipefail
-        if [ ! -f .metadata ]; then
-          flutter create --project-name musicalizar_abda --org org.abda.musicalizar .
-        fi
-        flutter pub get
-        flutter test
+      DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db-test:5432/musicalizar_test
+    entrypoint: ["pytest", "-q"]

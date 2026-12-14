@@ -1,7 +1,8 @@
 # 3. Contratos Iniciais e Fluxos Críticos — Musicalizar - Abda
 
 Base URL: `/api/v1`  
-Auth: `Authorization: Bearer <access_token>`
+Auth: `Authorization: Bearer <access_token>`  
+Implementação: FastAPI (Python) + React/Ant Design.
 
 ## Papéis (RBAC resumido)
 

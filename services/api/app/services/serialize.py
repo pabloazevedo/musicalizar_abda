@@ -1,0 +1,166 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from app.core.rbac import role_label_pt
+from app.models import (
+    Assessment,
+    AttendanceRecord,
+    AttendanceSession,
+    ClassGroup,
+    Enrollment,
+    MessageJob,
+    Student,
+    Teacher,
+    User,
+)
+
+
+def _v(value: Any) -> Any:
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return float(value)
+    if hasattr(value, "value"):
+        return value.value
+    return value
+
+
+def user_public(user: User, *, is_teacher: bool | None = None) -> dict:
+    teacher = is_teacher if is_teacher is not None else user.teacher is not None
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "displayName": user.display_name,
+        "role": user.role.value,
+        "roleLabel": role_label_pt(user.role.value),
+        "isTeacher": teacher,
+        "isActive": user.is_active,
+        "createdAt": _v(user.created_at),
+        "updatedAt": _v(user.updated_at),
+    }
+
+
+def teacher_public(user: User) -> dict:
+    t: Teacher | None = user.teacher
+    return {
+        **user_public(user, is_teacher=True),
+        "cpf": t.cpf if t else None,
+        "phoneE164": t.phone_e164 if t else None,
+        "cep": t.cep if t else None,
+        "addressStreet": t.address_street if t else None,
+        "addressNumber": t.address_number if t else None,
+        "addressComplement": t.address_complement if t else None,
+        "addressNeighborhood": t.address_neighborhood if t else None,
+        "addressCity": t.address_city if t else None,
+        "addressUf": t.address_uf if t else None,
+    }
+
+
+def student_public(s: Student) -> dict:
+    return {
+        "id": str(s.id),
+        "fullName": s.full_name,
+        "cpf": s.cpf,
+        "email": s.email,
+        "birthDate": _v(s.birth_date),
+        "phoneE164": s.phone_e164,
+        "cep": s.cep,
+        "addressStreet": s.address_street,
+        "addressNumber": s.address_number,
+        "addressComplement": s.address_complement,
+        "addressNeighborhood": s.address_neighborhood,
+        "addressCity": s.address_city,
+        "addressUf": s.address_uf,
+        "guardianName": s.guardian_name,
+        "guardianCpf": s.guardian_cpf,
+        "guardianPhoneE164": s.guardian_phone_e164,
+        "whatsappOptIn": s.whatsapp_opt_in,
+        "notes": s.notes,
+        "createdByUserId": str(s.created_by_user_id),
+        "createdAt": _v(s.created_at),
+        "updatedAt": _v(s.updated_at),
+    }
+
+
+def class_group_public(cg: ClassGroup) -> dict:
+    return {
+        "id": str(cg.id),
+        "name": cg.name,
+        "teacherId": str(cg.teacher_id),
+        "instrumentOrSubject": cg.instrument_or_subject,
+        "weekday": cg.weekday,
+        "startsAtLocal": cg.starts_at_local,
+        "isActive": cg.is_active,
+        "createdByUserId": str(cg.created_by_user_id),
+        "createdAt": _v(cg.created_at),
+        "updatedAt": _v(cg.updated_at),
+    }
+
+
+def enrollment_public(e: Enrollment) -> dict:
+    return {
+        "id": str(e.id),
+        "classGroupId": str(e.class_group_id),
+        "studentId": str(e.student_id),
+        "status": e.status.value,
+        "enrolledAt": _v(e.enrolled_at),
+        "endedAt": _v(e.ended_at),
+        "createdAt": _v(e.created_at),
+        "student": student_public(e.student) if e.student else None,
+    }
+
+
+def attendance_record_public(r: AttendanceRecord) -> dict:
+    return {
+        "id": str(r.id),
+        "sessionId": str(r.session_id),
+        "studentId": str(r.student_id),
+        "status": r.status.value,
+        "notes": r.notes,
+    }
+
+
+def attendance_session_public(s: AttendanceSession) -> dict:
+    return {
+        "id": str(s.id),
+        "classGroupId": str(s.class_group_id),
+        "sessionDate": _v(s.session_date),
+        "notes": s.notes,
+        "createdByUserId": str(s.created_by_user_id),
+        "createdAt": _v(s.created_at),
+        "records": [attendance_record_public(r) for r in (s.records or [])],
+    }
+
+
+def assessment_public(a: Assessment) -> dict:
+    return {
+        "id": str(a.id),
+        "studentId": str(a.student_id),
+        "teacherId": str(a.teacher_id),
+        "classGroupId": str(a.class_group_id) if a.class_group_id else None,
+        "assessedAt": _v(a.assessed_at),
+        "score": _v(a.score),
+        "rubricLabel": a.rubric_label,
+        "comment": a.comment,
+        "createdAt": _v(a.created_at),
+    }
+
+
+def job_public(j: MessageJob) -> dict:
+    return {
+        "id": str(j.id),
+        "noticeId": str(j.notice_id) if j.notice_id else None,
+        "toPhoneE164": j.to_phone_e164,
+        "payload": j.payload,
+        "status": j.status.value,
+        "attempts": j.attempts,
+        "nextAttemptAt": _v(j.next_attempt_at),
+        "lastError": j.last_error,
+        "providerMessageId": j.provider_message_id,
+        "createdAt": _v(j.created_at),
+        "updatedAt": _v(j.updated_at),
+    }

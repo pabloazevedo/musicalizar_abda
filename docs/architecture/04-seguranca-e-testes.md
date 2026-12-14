@@ -7,13 +7,13 @@
 | Autenticação | Argon2id; JWT access curto; refresh rotacionado; logout invalida refresh |
 | Autorização | RBAC `COORDINATOR` \| `TEACHER` \| `SYSTEM_ANALYST` + filtro de ownership em toda query mutável/leitura sensível |
 | Anti-IDOR | Testes que tentam acessar UUID de outro professor → `404` ou `403` (nunca vazamento parcial) |
-| Validação | DTO/class-validator (ou Zod) em toda entrada; E.164; enums fechados; pageSize ≤ 100 |
+| Validação | Pydantic em toda entrada; E.164; enums fechados; pageSize ≤ 100 |
 | Rate limit | Login e `POST /notices` limitados por IP/user (ex. 10/min login, 30/min notices) |
 | Segredos | Só via env; `.env` no `.gitignore`; exemplos em `.env.example`; scan em CI |
 | Auditoria | `audit_logs` em login falho (agregado), CRUD sensível, disparo WhatsApp |
 | Transporte | HTTPS em deploy; cookies Secure/HttpOnly se refresh via cookie |
 | WhatsApp | Respeitar `whatsapp_opt_in`; sem enviar a números fora do segmento autorizado |
-| Headers | Helmet (API); CORS allowlist dos origins do app |
+| Headers | CORS allowlist dos origins do app web |
 
 ## Matriz de testes por módulo
 

@@ -1,5 +1,7 @@
 # Fase 2 — Musicalizar - Abda
 
+> Escopo histórico da Fase 2; implementação vigente: FastAPI + React/Ant Design.
+
 **Objetivo:** fluxos do dia a dia usáveis no app, adapter WhatsApp real (com fake nos testes), hardening leve de deploy.
 
 ## Escopo
