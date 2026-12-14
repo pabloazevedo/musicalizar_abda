@@ -1,0 +1,67 @@
+# Musicalizar - Abda — runtime local (Fase 1+)
+# Uso: docker compose -f docker/docker-compose.yml up --build
+
+name: musicalizar-abda
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: musicalizar
+      POSTGRES_PASSWORD: musicalizar
+      POSTGRES_DB: musicalizar
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U musicalizar -d musicalizar"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../services/api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://musicalizar:musicalizar@db:5432/musicalizar?schema=public
+      JWT_ACCESS_SECRET: change-me-in-env-file
+      JWT_REFRESH_SECRET: change-me-in-env-file-too
+      WHATSAPP_GATEWAY: fake
+      NODE_ENV: development
+      PORT: 3000
+      RUN_SEED: "true"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ../services/api
+      dockerfile: Dockerfile
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgresql://musicalizar:musicalizar@db:5432/musicalizar?schema=public
+      WHATSAPP_GATEWAY: fake
+      NODE_ENV: development
+      RUN_SEED: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: ../apps/mobile
+      dockerfile: Dockerfile.web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

@@ -1,0 +1,83 @@
+# Musicalizar - Abda — suítes oficiais em containers
+# Entrypoint: ./scripts/test-all.sh
+
+name: musicalizar-abda-test
+
+services:
+  db-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: musicalizar
+      POSTGRES_PASSWORD: musicalizar
+      POSTGRES_DB: musicalizar_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U musicalizar -d musicalizar_test"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  foundation-check:
+    image: alpine:3.20
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace:ro
+    entrypoint: ["/bin/sh", "/workspace/scripts/foundation-check.sh"]
+
+  api-build:
+    build:
+      context: ../services/api
+      dockerfile: Dockerfile
+    image: musicalizar-abda-api:test
+    entrypoint: ["node", "-e", "process.exit(0)"]
+
+  api-unit:
+    image: musicalizar-abda-api:test
+    working_dir: /app
+    environment:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: test-access
+      JWT_REFRESH_SECRET: test-refresh
+    entrypoint: ["npm", "run", "test:unit"]
+
+  api-integration:
+    image: musicalizar-abda-api:test
+    working_dir: /app
+    environment:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: test-access
+      JWT_REFRESH_SECRET: test-refresh
+      DATABASE_URL: postgresql://musicalizar:musicalizar@db-test:5432/musicalizar_test?schema=public
+    depends_on:
+      db-test:
+        condition: service_healthy
+    entrypoint: ["npm", "run", "test:integration"]
+
+  api-security:
+    image: musicalizar-abda-api:test
+    working_dir: /app
+    environment:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: test-access
+      JWT_REFRESH_SECRET: test-refresh
+      DATABASE_URL: postgresql://musicalizar:musicalizar@db-test:5432/musicalizar_test?schema=public
+    depends_on:
+      db-test:
+        condition: service_healthy
+    entrypoint: ["npm", "run", "test:security"]
+
+  flutter-test:
+    image: ghcr.io/cirruslabs/flutter:stable
+    working_dir: /app
+    volumes:
+      - ../apps/mobile:/app
+    entrypoint: ["/bin/bash", "-lc"]
+    command:
+      - |
+        set -euo pipefail
+        if [ ! -f .metadata ]; then
+          flutter create --project-name musicalizar_abda --org org.abda.musicalizar .
+        fi
+        flutter pub get
+        flutter test

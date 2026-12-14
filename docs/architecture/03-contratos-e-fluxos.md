@@ -1,0 +1,200 @@
+# 3. Contratos Iniciais e Fluxos Críticos — Musicalizar - Abda
+
+Base URL: `/api/v1`  
+Auth: `Authorization: Bearer <access_token>`
+
+## Papéis (RBAC resumido)
+
+| Recurso | TEACHER | COORDINATOR |
+|---------|---------|-------------|
+| Próprias turmas/alunos/presenças/avaliações | CRUD no escopo | CRUD global |
+| Usuários / professores | — | CRUD |
+| Avisos WhatsApp no próprio segmento | criar/disparar | criar/disparar (qualquer segmento autorizado) |
+| Audit logs | — | leitura |
+
+Códigos de erro estáveis: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT`, `RATE_LIMITED`.
+
+---
+
+## Auth
+
+### `POST /auth/login`
+```json
+{ "email": "prof@abda.org", "password": "..." }
+```
+```json
+{
+  "data": {
+    "accessToken": "...",
+    "expiresIn": 900,
+    "user": { "id": "...", "email": "...", "role": "TEACHER", "displayName": "Ana" }
+  }
+}
+```
+
+### `POST /auth/refresh` · `POST /auth/logout`
+
+---
+
+## Professores (coordenação)
+
+### `POST /teachers`
+```json
+{
+  "email": "prof@abda.org",
+  "displayName": "Ana Silva",
+  "password": "SenhaForte1",
+  "phoneE164": "+5511999999999"
+}
+```
+Somente `COORDINATOR`. Cria `User` + `Teacher`.
+
+### `GET /teachers` · `GET /teachers/:id` · `PATCH /teachers/:id`
+Patch pode alterar `displayName`, `phoneE164`, `isActive`, `password`.
+
+---
+
+## Alunos
+
+### `POST /students` — cadastro
+```json
+{
+  "fullName": "João Silva",
+  "birthDate": "2012-05-10",
+  "phoneE164": "+5511987654321",
+  "guardianName": "Maria Silva",
+  "guardianPhoneE164": "+5511912345678",
+  "whatsappOptIn": true,
+  "notes": null
+}
+```
+Teacher: aluno só fica visível após matrícula em turma própria (ou matrícula imediata no mesmo fluxo UI).  
+Coordinator: visível globalmente.
+
+### `GET /students` · `GET /students/:id` · `PATCH /students/:id`
+Listagem do teacher = DISTINCT students com enrollment ACTIVE em suas turmas.
+
+---
+
+## Turmas e matrícula
+
+### `POST /class-groups`
+```json
+{
+  "name": "Violão Iniciante A",
+  "instrumentOrSubject": "Violão",
+  "weekday": 2,
+  "startsAtLocal": "18:00"
+}
+```
+Teacher: `teacherId` = self. Coordinator pode informar `teacherId`.
+
+### `POST /class-groups/:id/enrollments` — matrícula
+```json
+{ "studentId": "...", "enrolledAt": "2026-03-01" }
+```
+Regras: turma deve pertencer ao professor (ou coord); aluno existe; sem enrollment ACTIVE duplicado.
+
+### `PATCH /enrollments/:id` — `{ "status": "ENDED", "endedAt": "..." }`
+
+---
+
+## Frequência
+
+### `POST /class-groups/:id/attendance-sessions`
+```json
+{
+  "sessionDate": "2026-03-04",
+  "records": [
+    { "studentId": "...", "status": "PRESENT" },
+    { "studentId": "...", "status": "ABSENT" }
+  ],
+  "notes": null
+}
+```
+Fluxo: validar ownership da turma → alunos devem estar matriculados ACTIVE → upsert sessão do dia → gravar records → audit.
+
+### `GET /class-groups/:id/attendance-sessions?from=&to=`
+
+---
+
+## Avaliações
+
+### `POST /assessments`
+```json
+{
+  "studentId": "...",
+  "classGroupId": "...",
+  "assessedAt": "2026-03-04",
+  "score": 8.5,
+  "rubricLabel": "Ritmo",
+  "comment": "Bom progresso"
+}
+```
+Teacher: `teacherId` = self; student deve ser acessível (enrollment).  
+`GET /assessments?studentId=` · `PATCH /assessments/:id` · `DELETE` soft ou hard (coord only hard — decidir na Fase 1: soft delete via `deleted_at` opcional; v1 = hard só coord).
+
+---
+
+## Avisos / WhatsApp
+
+### `POST /notices`
+```json
+{
+  "title": "Recital de junho",
+  "body": "Olá! Lembrete do recital dia 20/06 às 19h.",
+  "segment": "CLASS_GROUP",
+  "classGroupId": "...",
+  "scheduledAt": null
+}
+```
+Efeito: cria `notice` + gera `message_jobs` PENDING para cada destinatário elegível:
+- telefone: preferir `guardian_phone_e164` se preenchido, senão `phone_e164`
+- pular se `whatsapp_opt_in = false` → job `SKIPPED`
+- teacher só segmenta turmas próprias / MY_STUDENTS
+
+### Worker (interno)
+1. `SELECT … FOR UPDATE SKIP LOCKED` onde `status=PENDING AND next_attempt_at <= now()`
+2. Chama `WhatsAppGateway.send`
+3. Sucesso → `SENT` + `provider_message_id`
+4. Falha → `attempts++`, backoff (1m, 5m, 30m, 2h), após N=5 → `FAILED`
+5. Log estruturado; sem retry infinito
+
+### `GET /notices/:id/jobs` — status agregado para a UI
+
+---
+
+## Fluxos críticos (resumo)
+
+```mermaid
+sequenceDiagram
+  participant UI as Flutter M3
+  participant API as NestJS
+  participant DB as Postgres
+  participant W as Worker
+  participant WA as WhatsAppGateway
+
+  Note over UI,DB: Matrícula
+  UI->>API: POST enrollment
+  API->>DB: check class.teacher_id + unique ACTIVE
+  API-->>UI: 201 Enrollment
+
+  Note over UI,DB: Frequência
+  UI->>API: POST attendance-sessions
+  API->>DB: ownership + records
+  API-->>UI: 201 Session
+
+  Note over UI,WA: Aviso WhatsApp
+  UI->>API: POST notices
+  API->>DB: notice + message_jobs
+  W->>DB: claim PENDING jobs
+  W->>WA: send
+  WA-->>W: ok/fail
+  W->>DB: SENT/FAILED
+```
+
+## Contratos compartilhados (artefato Fase 1)
+
+- OpenAPI 3 em `services/api/openapi.yaml` (gerado ou hand-written; fonte da verdade HTTP).
+- Prisma schema em `services/api/prisma/schema.prisma` (fonte da verdade DB).
+- Tipos Dart gerados ou espelhados a partir do OpenAPI (evitar drift).

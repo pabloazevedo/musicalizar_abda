@@ -1,0 +1,205 @@
+openapi: 3.0.3
+info:
+  title: Musicalizar - Abda API
+  version: 0.1.0
+servers:
+  - url: /api/v1
+paths:
+  /auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+  /teachers:
+    get:
+      summary: List teachers (coordinator)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '403': { description: Forbidden }
+    post:
+      summary: Create teacher (coordinator)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+        '403': { description: Forbidden }
+  /teachers/{id}:
+    get:
+      summary: Get teacher
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+    patch:
+      summary: Update teacher
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+  /students:
+    get:
+      summary: List students in scope
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create student
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /students/{id}:
+    get:
+      summary: Get student
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+        '404': { description: Not found }
+    patch:
+      summary: Update student
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+  /class-groups/{id}/enrollments:
+    get:
+      summary: List enrollments
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+  /class-groups:
+    get:
+      summary: List class groups
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create class group
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /class-groups/{id}/enrollments:
+    post:
+      summary: Enroll student
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201': { description: Created }
+        '409': { description: Conflict }
+  /class-groups/{id}/attendance-sessions:
+    get:
+      summary: List attendance sessions for a class
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create or update attendance (chamada) with optional observations
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionDate, records]
+              properties:
+                sessionDate: { type: string, format: date }
+                notes: { type: string, description: Observação geral da aula }
+                records:
+                  type: array
+                  items:
+                    type: object
+                    required: [studentId, status]
+                    properties:
+                      studentId: { type: string, format: uuid }
+                      status: { type: string, enum: [PRESENT, ABSENT, LATE, EXCUSED] }
+                      notes: { type: string, description: Observação do aluno }
+      responses:
+        '200': { description: Updated }
+        '201': { description: Created }
+  /assessments:
+    get:
+      summary: List assessments
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create assessment
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /notices:
+    post:
+      summary: Create notice and message jobs
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /notices/{id}/jobs:
+    get:
+      summary: Notice job statuses
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
