@@ -16,6 +16,7 @@ from app.models import (
     ClassGroup,
     Enrollment,
     EnrollmentStatus,
+    Student,
     Teacher,
 )
 from app.models.enums import AttendanceStatus
@@ -30,6 +31,7 @@ from app.services.serialize import (
     class_group_public,
     enrollment_public,
 )
+from app.services.student_consent import is_study_authorized
 
 router = APIRouter(tags=["class-groups"])
 
@@ -129,6 +131,20 @@ def enroll(
     user: Annotated[AuthUser, Depends(get_current_user)],
 ):
     assert_class_group_access(db, user, class_group_id)
+    student = db.get(Student, dto.studentId)
+    if not student:
+        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Aluno não encontrado"})
+    if not is_study_authorized(student):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "VALIDATION_ERROR",
+                "message": (
+                    "Aluno sem autorização de estudo/LGPD completa. "
+                    "Menores precisam de assinatura do responsável; maiores, do próprio aluno."
+                ),
+            },
+        )
     existing = db.scalar(
         select(Enrollment).where(
             Enrollment.class_group_id == class_group_id,

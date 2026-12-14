@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -9,6 +11,18 @@ def error_body(code: str, message: str, details: object | None = None) -> dict:
     if details is not None:
         body["error"]["details"] = details
     return body
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, BaseException):
+        return str(value)
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
 
 
 async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -24,5 +38,9 @@ async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSO
 async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
         status_code=422,
-        content=error_body("VALIDATION_ERROR", "Validation failed", details=exc.errors()),
+        content=error_body(
+            "VALIDATION_ERROR",
+            "Validation failed",
+            details=_json_safe(exc.errors()),
+        ),
     )

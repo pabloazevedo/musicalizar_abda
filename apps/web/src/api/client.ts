@@ -122,6 +122,34 @@ export class ApiClient {
     return this.request<{ data: Json }>('POST', '/students', payload).then((r) => r.data);
   }
 
+  uploadStudentDocument(studentId: string, kind: 'REGISTRATION_FORM' | 'SOCIAL_RECORD', file: File) {
+    const body = new FormData();
+    body.append('kind', kind);
+    body.append('file', file);
+    const headers: Record<string, string> = {};
+    if (this.accessToken) headers.Authorization = `Bearer ${this.accessToken}`;
+    return fetch(`${BASE}/students/${studentId}/documents`, {
+      method: 'POST',
+      headers,
+      body,
+    }).then(async (res) => {
+      const text = await res.text();
+      const parsed = text ? (JSON.parse(text) as unknown) : {};
+      if (!res.ok) throw new Error(errorMessage(parsed, res.status));
+      return (parsed as { data: Json }).data;
+    });
+  }
+
+  listStudentDocuments(studentId: string) {
+    return this.request<{ data: Json[] }>('GET', `/students/${studentId}/documents`).then(
+      (r) => r.data,
+    );
+  }
+
+  studentDocumentDownloadUrl(studentId: string, documentId: string) {
+    return `${BASE}/students/${studentId}/documents/${documentId}/download`;
+  }
+
   listClassGroups() {
     return this.request<{ data: Json[] }>('GET', '/class-groups').then((r) => r.data);
   }

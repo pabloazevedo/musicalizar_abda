@@ -30,8 +30,11 @@ services:
       WHATSAPP_GATEWAY: fake
       RUN_SEED: "true"
       PORT: "3000"
+      UPLOADS_DIR: /app/uploads
     ports:
       - "3000:3000"
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -45,6 +48,9 @@ services:
       DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db:5432/musicalizar
       WHATSAPP_GATEWAY: fake
       RUN_SEED: "false"
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -64,3 +70,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

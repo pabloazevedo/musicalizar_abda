@@ -46,6 +46,7 @@ services:
     environment:
       JWT_ACCESS_SECRET: test-access
       DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db-test:5432/musicalizar_test
+      UPLOADS_DIR: /tmp/musicalizar-abda-uploads
     depends_on:
       db-test:
         condition: service_healthy

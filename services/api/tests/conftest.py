@@ -16,6 +16,7 @@ os.environ.setdefault(
     "postgresql+psycopg://musicalizar:musicalizar@localhost:5432/musicalizar",
 )
 os.environ.setdefault("JWT_ACCESS_SECRET", "test-access-secret")
+os.environ.setdefault("UPLOADS_DIR", "/tmp/musicalizar-abda-uploads")
 
 from app.core.security import hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
@@ -40,6 +41,33 @@ ENUM_DDL = [
     """DO $$ BEGIN
       CREATE TYPE "MessageJobStatus" AS ENUM ('PENDING', 'SENDING', 'SENT', 'FAILED', 'SKIPPED');
     EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "SchoolShift" AS ENUM ('MORNING', 'AFTERNOON', 'EVENING', 'FULL_DAY');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "ConsentSignerRole" AS ENUM ('SELF', 'LEGAL_GUARDIAN');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "StudentDocumentKind" AS ENUM ('REGISTRATION_FORM', 'SOCIAL_RECORD');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+]
+
+STUDENT_COLUMN_DDL = [
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS rg VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS alt_phone_e164 VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS guardian_relationship VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS guardian_rg VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS course_or_workshop VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS school_shift "SchoolShift"',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS schedule_preference VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS class_location VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS lgpd_consent BOOLEAN NOT NULL DEFAULT false',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS enrollment_consent BOOLEAN NOT NULL DEFAULT false',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS consent_signer_role "ConsentSignerRole"',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS consent_signed_at TIMESTAMPTZ',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS consent_signed_place VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS signer_full_name VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS institute_representative_name VARCHAR',
 ]
 
 VALID_CPFS = [
@@ -49,7 +77,6 @@ VALID_CPFS = [
     "15350946056",
     "11144477735",
     "86288366757",
-    "88638596280",
     "45317828791",
 ]
 
@@ -93,6 +120,8 @@ def engine(database_url: str):
         for ddl in ENUM_DDL:
             conn.execute(text(ddl))
         Base.metadata.create_all(bind=conn)
+        for ddl in STUDENT_COLUMN_DDL:
+            conn.execute(text(ddl))
     yield eng
     eng.dispose()
 

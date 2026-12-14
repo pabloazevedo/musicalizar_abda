@@ -22,10 +22,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.enums import (
     AttendanceStatus,
+    ConsentSignerRole,
     EnrollmentStatus,
     MessageJobStatus,
     NoticeSegment,
     Role,
+    SchoolShift,
+    StudentDocumentKind,
 )
 
 
@@ -83,9 +86,11 @@ class Student(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     full_name: Mapped[str] = mapped_column(String, nullable=False)
     cpf: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    rg: Mapped[str | None] = mapped_column(String)
     email: Mapped[str | None] = mapped_column(String)
     birth_date: Mapped[date | None] = mapped_column(Date)
     phone_e164: Mapped[str] = mapped_column(String, nullable=False)
+    alt_phone_e164: Mapped[str | None] = mapped_column(String)
     cep: Mapped[str | None] = mapped_column(String)
     address_street: Mapped[str | None] = mapped_column(String)
     address_number: Mapped[str | None] = mapped_column(String)
@@ -93,10 +98,35 @@ class Student(Base):
     address_neighborhood: Mapped[str | None] = mapped_column(String)
     address_city: Mapped[str | None] = mapped_column(String)
     address_uf: Mapped[str | None] = mapped_column(String(2))
+    # Contratante / responsável legal (obrigatório se menor de 18)
     guardian_name: Mapped[str | None] = mapped_column(String)
+    guardian_relationship: Mapped[str | None] = mapped_column(String)
+    guardian_rg: Mapped[str | None] = mapped_column(String)
     guardian_cpf: Mapped[str | None] = mapped_column(String)
     guardian_phone_e164: Mapped[str | None] = mapped_column(String)
+    # Preferências de curso / logística (ficha de inscrição)
+    course_or_workshop: Mapped[str | None] = mapped_column(String)
+    school_shift: Mapped[SchoolShift | None] = mapped_column(
+        Enum(SchoolShift, name="SchoolShift", create_constraint=False, create_type=False)
+    )
+    schedule_preference: Mapped[str | None] = mapped_column(String)
+    class_location: Mapped[str | None] = mapped_column(String)
+    # Consentimentos (LGPD + autorização para estudar no Instituto)
     whatsapp_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    lgpd_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    enrollment_consent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consent_signer_role: Mapped[ConsentSignerRole | None] = mapped_column(
+        Enum(
+            ConsentSignerRole,
+            name="ConsentSignerRole",
+            create_constraint=False,
+            create_type=False,
+        )
+    )
+    consent_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consent_signed_place: Mapped[str | None] = mapped_column(String)
+    signer_full_name: Mapped[str | None] = mapped_column(String)
+    institute_representative_name: Mapped[str | None] = mapped_column(String)
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
@@ -109,6 +139,48 @@ class Student(Base):
     )
 
     enrollments: Mapped[list["Enrollment"]] = relationship(back_populates="student")
+    documents: Mapped[list["StudentDocument"]] = relationship(
+        back_populates="student", cascade="all, delete-orphan"
+    )
+
+
+class StudentDocument(Base):
+    """PDF/imagem assinado(a) da ficha de cadastro ou do prontuário social."""
+
+    __tablename__ = "student_documents"
+    __table_args__ = (
+        UniqueConstraint("student_id", "kind", name="uq_student_documents_student_kind"),
+        Index("ix_student_documents_student", "student_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[StudentDocumentKind] = mapped_column(
+        Enum(
+            StudentDocumentKind,
+            name="StudentDocumentKind",
+            create_constraint=False,
+            create_type=False,
+        ),
+        nullable=False,
+    )
+    original_filename: Mapped[str] = mapped_column(String, nullable=False)
+    content_type: Mapped[str] = mapped_column(String, nullable=False)
+    storage_path: Mapped[str] = mapped_column(String, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    uploaded_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+    student: Mapped[Student] = relationship(back_populates="documents")
 
 
 class ClassGroup(Base):

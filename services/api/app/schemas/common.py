@@ -14,9 +14,11 @@ from app.core.br_validators import (
 )
 from app.models.enums import (
     AttendanceStatus,
+    ConsentSignerRole,
     EnrollmentStatus,
     NoticeSegment,
     Role,
+    SchoolShift,
 )
 
 
@@ -210,13 +212,28 @@ class UpdateUserIn(BaseModel):
 class CreateStudentIn(AddressMixin):
     fullName: str = Field(min_length=2)
     cpf: str
+    rg: str | None = None
     email: EmailStr | None = None
-    birthDate: date | None = None
+    birthDate: date
     phoneE164: str
+    altPhoneE164: str | None = None
     guardianName: str | None = None
+    guardianRelationship: str | None = None
+    guardianRg: str | None = None
     guardianCpf: str | None = None
     guardianPhoneE164: str | None = None
+    courseOrWorkshop: str | None = None
+    schoolShift: SchoolShift | None = None
+    schedulePreference: str | None = None
+    classLocation: str | None = None
     whatsappOptIn: bool | None = False
+    lgpdConsent: bool = False
+    enrollmentConsent: bool = False
+    consentSignerRole: ConsentSignerRole | None = None
+    consentSignedAt: datetime | None = None
+    consentSignedPlace: str | None = None
+    signerFullName: str | None = None
+    instituteRepresentativeName: str | None = None
     notes: str | None = None
 
     @field_validator("cpf")
@@ -242,9 +259,9 @@ class CreateStudentIn(AddressMixin):
             raise ValueError("Telefone deve ser celular BR em E.164 (+55…)")
         return v
 
-    @field_validator("guardianPhoneE164")
+    @field_validator("altPhoneE164", "guardianPhoneE164")
     @classmethod
-    def _gphone(cls, v: str | None) -> str | None:
+    def _opt_phone(cls, v: str | None) -> str | None:
         if v is None:
             return v
         if not is_valid_brazilian_mobile_e164(v):
@@ -255,14 +272,47 @@ class CreateStudentIn(AddressMixin):
 class UpdateStudentIn(AddressMixin):
     fullName: str | None = Field(default=None, min_length=2)
     cpf: str | None = None
+    rg: str | None = None
     email: EmailStr | None = None
     birthDate: date | None = None
     phoneE164: str | None = None
+    altPhoneE164: str | None = None
     guardianName: str | None = None
+    guardianRelationship: str | None = None
+    guardianRg: str | None = None
     guardianCpf: str | None = None
     guardianPhoneE164: str | None = None
+    courseOrWorkshop: str | None = None
+    schoolShift: SchoolShift | None = None
+    schedulePreference: str | None = None
+    classLocation: str | None = None
     whatsappOptIn: bool | None = None
+    lgpdConsent: bool | None = None
+    enrollmentConsent: bool | None = None
+    consentSignerRole: ConsentSignerRole | None = None
+    consentSignedAt: datetime | None = None
+    consentSignedPlace: str | None = None
+    signerFullName: str | None = None
+    instituteRepresentativeName: str | None = None
     notes: str | None = None
+
+    @field_validator("cpf", "guardianCpf")
+    @classmethod
+    def _opt_cpf(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if not is_valid_cpf(v):
+            raise ValueError("CPF inválido")
+        return normalize_cpf(v)
+
+    @field_validator("phoneE164", "altPhoneE164", "guardianPhoneE164")
+    @classmethod
+    def _opt_phone(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if not is_valid_brazilian_mobile_e164(v):
+            raise ValueError("Telefone deve ser celular BR em E.164 (+55…)")
+        return v
 
 
 class CreateClassGroupIn(BaseModel):

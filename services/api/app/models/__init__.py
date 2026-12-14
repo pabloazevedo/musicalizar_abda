@@ -8,15 +8,19 @@ from app.models.entities import (
     MessageJob,
     Notice,
     Student,
+    StudentDocument,
     Teacher,
     User,
 )
 from app.models.enums import (
     AttendanceStatus,
+    ConsentSignerRole,
     EnrollmentStatus,
     MessageJobStatus,
     NoticeSegment,
     Role,
+    SchoolShift,
+    StudentDocumentKind,
 )
 
 __all__ = [
@@ -26,6 +30,7 @@ __all__ = [
     "AttendanceStatus",
     "AuditLog",
     "ClassGroup",
+    "ConsentSignerRole",
     "Enrollment",
     "EnrollmentStatus",
     "MessageJob",
@@ -33,7 +38,10 @@ __all__ = [
     "Notice",
     "NoticeSegment",
     "Role",
+    "SchoolShift",
     "Student",
+    "StudentDocument",
+    "StudentDocumentKind",
     "Teacher",
     "User",
 ]

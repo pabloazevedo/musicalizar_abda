@@ -32,3 +32,24 @@ class MessageJobStatus(str, enum.Enum):
     SENT = "SENT"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
+
+
+class SchoolShift(str, enum.Enum):
+    MORNING = "MORNING"
+    AFTERNOON = "AFTERNOON"
+    EVENING = "EVENING"
+    FULL_DAY = "FULL_DAY"
+
+
+class ConsentSignerRole(str, enum.Enum):
+    """Quem assina a autorização de estudo e o consentimento LGPD."""
+
+    SELF = "SELF"  # aluno maior de 18 anos
+    LEGAL_GUARDIAN = "LEGAL_GUARDIAN"  # pais/tutores/representante legal
+
+
+class StudentDocumentKind(str, enum.Enum):
+    """Documentos assinados anexados ao cadastro do aluno."""
+
+    REGISTRATION_FORM = "REGISTRATION_FORM"  # Ficha de Cadastro Instituto ABDA
+    SOCIAL_RECORD = "SOCIAL_RECORD"  # Prontuário de identificação e acompanhamento social

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -14,9 +14,11 @@ from app.models import (
     Assessment,
     AuditLog,
     ClassGroup,
+    ConsentSignerRole,
     Enrollment,
     EnrollmentStatus,
     Role,
+    SchoolShift,
     Student,
     Teacher,
     User,
@@ -135,12 +137,20 @@ def main() -> None:
                 id=IDS["studentA"],
                 full_name="Aluno da Ana",
                 cpf="39053344705",
+                rg="12.345.678-9",
                 email="aluno.ana@email.com",
                 birth_date=date(2012, 5, 10),
                 phone_e164="+5511991111111",
+                alt_phone_e164="+5511991111113",
                 guardian_name="Maria Silva",
+                guardian_relationship="Mãe",
+                guardian_rg="98.765.432-1",
                 guardian_cpf="11144477735",
                 guardian_phone_e164="+5511991111112",
+                course_or_workshop="Violão",
+                school_shift=SchoolShift.AFTERNOON,
+                schedule_preference="Terça e quinta, 14h",
+                class_location="Sede Instituto Abda",
                 cep="01310100",
                 address_street="Rua Augusta",
                 address_number="50",
@@ -148,6 +158,13 @@ def main() -> None:
                 address_city="São Paulo",
                 address_uf="SP",
                 whatsapp_opt_in=True,
+                lgpd_consent=True,
+                enrollment_consent=True,
+                consent_signer_role=ConsentSignerRole.LEGAL_GUARDIAN,
+                consent_signed_at=datetime.now(timezone.utc),
+                consent_signed_place="São Paulo - SP",
+                signer_full_name="Maria Silva",
+                institute_representative_name="Coordenação Musicalizar",
                 created_by_user_id=teacher_a.id,
             )
             db.add(student_a)
@@ -161,8 +178,13 @@ def main() -> None:
                     id=IDS["studentB"],
                     full_name="Aluno do Bruno",
                     cpf="15350946056",
+                    rg="11.222.333-4",
                     birth_date=date(2000, 1, 15),
                     phone_e164="+5511992222222",
+                    course_or_workshop="Teclado",
+                    school_shift=SchoolShift.EVENING,
+                    schedule_preference="Segunda, 19h",
+                    class_location="Sede Instituto Abda",
                     cep="22041080",
                     address_street="Rua Barata Ribeiro",
                     address_number="100",
@@ -170,6 +192,13 @@ def main() -> None:
                     address_city="Rio de Janeiro",
                     address_uf="RJ",
                     whatsapp_opt_in=False,
+                    lgpd_consent=True,
+                    enrollment_consent=True,
+                    consent_signer_role=ConsentSignerRole.SELF,
+                    consent_signed_at=datetime.now(timezone.utc),
+                    consent_signed_place="Rio de Janeiro - RJ",
+                    signer_full_name="Aluno do Bruno",
+                    institute_representative_name="Coordenação Musicalizar",
                     created_by_user_id=teacher_b.id,
                 )
             )

@@ -5,6 +5,7 @@ import { AppShell } from './layout/AppShell';
 import { ClassesPage } from './pages/ClassesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NoticesPage } from './pages/NoticesPage';
+import { StudentCreatePage } from './pages/StudentCreatePage';
 import { StudentsPage } from './pages/StudentsPage';
 import { TeachersPage } from './pages/TeachersPage';
 import { UsersPage } from './pages/UsersPage';
@@ -41,6 +42,7 @@ export default function App() {
         <Route index element={<Navigate to="/turmas" replace />} />
         <Route path="turmas" element={<ClassesPage />} />
         <Route path="alunos" element={<StudentsPage />} />
+        <Route path="alunos/novo" element={<StudentCreatePage />} />
         <Route
           path="professores"
           element={

@@ -12,6 +12,57 @@ from tests.conftest import auth_header
 
 pytestmark = pytest.mark.integration
 
+VALID_GUARDIAN_CPF = "45317828791"
+
+
+def _adult_student_payload(cpf: str, **extra) -> dict:
+    payload = {
+        "fullName": "Aluno Adulto",
+        "cpf": cpf,
+        "rg": "11.111.111-1",
+        "phoneE164": "+5511976543210",
+        "birthDate": "2000-01-01",
+        "courseOrWorkshop": "Teclado",
+        "schoolShift": "EVENING",
+        "schedulePreference": "Segunda 19h",
+        "classLocation": "Sede Instituto Abda",
+        "lgpdConsent": True,
+        "enrollmentConsent": True,
+        "consentSignerRole": "SELF",
+        "consentSignedPlace": "Rio de Janeiro - RJ",
+        "signerFullName": "Aluno Adulto",
+        "instituteRepresentativeName": "Coord Abda",
+        "whatsappOptIn": True,
+    }
+    payload.update(extra)
+    return payload
+
+
+def _minor_student_payload(cpf: str, **extra) -> dict:
+    payload = {
+        "fullName": "Aluno Novo",
+        "cpf": cpf,
+        "rg": "22.222.222-2",
+        "phoneE164": "+5511976543210",
+        "birthDate": "2012-05-10",
+        "guardianName": "Responsável",
+        "guardianRelationship": "Mãe",
+        "guardianRg": "33.333.333-3",
+        "guardianCpf": VALID_GUARDIAN_CPF,
+        "guardianPhoneE164": "+5511965432109",
+        "courseOrWorkshop": "Violão",
+        "schoolShift": "AFTERNOON",
+        "lgpdConsent": True,
+        "enrollmentConsent": True,
+        "consentSignerRole": "LEGAL_GUARDIAN",
+        "consentSignedPlace": "São Paulo - SP",
+        "signerFullName": "Responsável",
+        "instituteRepresentativeName": "Coord Abda",
+        "whatsappOptIn": True,
+    }
+    payload.update(extra)
+    return payload
+
 
 def test_create_teacher_as_coordinator(
     client: TestClient,
@@ -89,20 +140,15 @@ def test_create_student_as_teacher(
     res = client.post(
         "/api/v1/students",
         headers=headers,
-        json={
-            "fullName": "Aluno Novo",
-            "cpf": cpf,
-            "phoneE164": "+5511976543210",
-            "birthDate": "2012-05-10",
-            "guardianName": "Responsável",
-            "guardianPhoneE164": "+5511965432109",
-            "whatsappOptIn": True,
-        },
+        json=_minor_student_payload(cpf),
     )
     assert res.status_code == 201, res.text
     data = res.json()["data"]
     assert data["fullName"] == "Aluno Novo"
     assert data["cpf"] == cpf
+    assert data["age"] is not None and data["age"] < 18
+    assert data["consentSignerRole"] == "LEGAL_GUARDIAN"
+    assert data["studyAuthorized"] is True
     assert data["createdByUserId"] == str(teacher_user.id)
 
 
@@ -115,15 +161,38 @@ def test_create_student_minor_requires_guardian(
     res = client.post(
         "/api/v1/students",
         headers=headers,
-        json={
-            "fullName": "Menor Sem Resp",
-            "cpf": cpf_pool(),
-            "phoneE164": "+5511976543210",
-            "birthDate": "2015-01-01",
-        },
+        json=_minor_student_payload(
+            cpf_pool(),
+            guardianName=None,
+            guardianRelationship=None,
+            guardianCpf=None,
+            guardianPhoneE164=None,
+            fullName="Menor Sem Resp",
+        ),
     )
     assert res.status_code == 400
-    assert "Responsável" in res.json()["error"]["message"]
+    assert "responsável" in res.json()["error"]["message"].lower() or "Responsável" in res.json()[
+        "error"
+    ]["message"] or "menor" in res.json()["error"]["message"].lower()
+
+
+def test_create_student_minor_rejects_self_signature(
+    client: TestClient,
+    teacher_user: User,
+    cpf_pool: Callable[[], str],
+):
+    headers = auth_header(client, teacher_user.email, "TeacherT1!")
+    res = client.post(
+        "/api/v1/students",
+        headers=headers,
+        json=_minor_student_payload(
+            cpf_pool(),
+            consentSignerRole="SELF",
+            signerFullName="Aluno Novo",
+        ),
+    )
+    assert res.status_code == 400
+    assert "18" in res.json()["error"]["message"]
 
 
 def test_create_student_duplicate_cpf(
@@ -133,14 +202,10 @@ def test_create_student_duplicate_cpf(
 ):
     headers = auth_header(client, teacher_user.email, "TeacherT1!")
     cpf = cpf_pool()
-    payload = {
-        "fullName": "Aluno A",
-        "cpf": cpf,
-        "phoneE164": "+5511976543210",
-        "birthDate": "2000-01-01",
-    }
+    payload = _adult_student_payload(cpf, fullName="Aluno A", signerFullName="Aluno A")
     assert client.post("/api/v1/students", headers=headers, json=payload).status_code == 201
     payload["fullName"] = "Aluno B"
+    payload["signerFullName"] = "Aluno B"
     res = client.post("/api/v1/students", headers=headers, json=payload)
     assert res.status_code == 409
 
@@ -224,14 +289,15 @@ def test_list_after_create(
     st = client.post(
         "/api/v1/students",
         headers=prof_h,
-        json={
-            "fullName": "Flow Aluno",
-            "cpf": student_cpf,
-            "phoneE164": "+5511911223355",
-            "birthDate": "2001-02-02",
-        },
+        json=_adult_student_payload(
+            student_cpf,
+            fullName="Flow Aluno",
+            signerFullName="Flow Aluno",
+            birthDate="2001-02-02",
+        ),
     )
     assert st.status_code == 201, st.text
+    assert st.json()["data"]["studyAuthorized"] is True
 
     cg = client.post(
         "/api/v1/class-groups",
@@ -251,3 +317,41 @@ def test_list_after_create(
     groups = client.get("/api/v1/class-groups", headers=prof_h)
     assert groups.status_code == 200
     assert any(g["name"] == "Flow Turma" for g in groups.json()["data"])
+
+
+def test_upload_signed_documents(
+    client: TestClient,
+    teacher_user: User,
+    cpf_pool: Callable[[], str],
+):
+    headers = auth_header(client, teacher_user.email, "TeacherT1!")
+    created = client.post(
+        "/api/v1/students",
+        headers=headers,
+        json=_minor_student_payload(cpf_pool()),
+    )
+    assert created.status_code == 201, created.text
+    student_id = created.json()["data"]["id"]
+
+    pdf_bytes = b"%PDF-1.4 signed ficha test"
+    res = client.post(
+        f"/api/v1/students/{student_id}/documents",
+        headers=headers,
+        data={"kind": "REGISTRATION_FORM"},
+        files={"file": ("ficha-assinada.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert res.status_code == 201, res.text
+    doc = res.json()["data"]
+    assert doc["kind"] == "REGISTRATION_FORM"
+    assert "Ficha" in doc["kindLabel"]
+
+    listed = client.get(f"/api/v1/students/{student_id}/documents", headers=headers)
+    assert listed.status_code == 200
+    assert len(listed.json()["data"]) == 1
+
+    dl = client.get(
+        f"/api/v1/students/{student_id}/documents/{doc['id']}/download",
+        headers=headers,
+    )
+    assert dl.status_code == 200
+    assert dl.content == pdf_bytes

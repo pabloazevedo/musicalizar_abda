@@ -25,6 +25,10 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Alunos',
     subtitle: 'Cadastro e acompanhamento no seu escopo.',
   },
+  '/alunos/novo': {
+    title: 'Ficha de inscrição',
+    subtitle: 'Cadastro completo com LGPD e autorização de estudo.',
+  },
   '/professores': {
     title: 'Professores',
     subtitle: 'Perfis docentes e papéis no sistema.',
@@ -71,7 +75,7 @@ export function AppShell() {
 
   const selected =
     items.find((i) => location.pathname.startsWith(i.key))?.key ?? '/turmas';
-  const meta = TITLES[selected] ?? TITLES['/turmas'];
+  const meta = TITLES[location.pathname] ?? TITLES[selected] ?? TITLES['/turmas'];
 
   return (
     <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
@@ -196,8 +200,11 @@ export function AppShell() {
             </Button>
           </Space>
         </Header>
-        <Content style={{ padding: '24px 28px 40px' }}>
-          <div className="abda-page" key={selected}>
+        <Content
+          className="abda-shell-content"
+          style={{ padding: '24px clamp(20px, 3vw, 40px) 48px' }}
+        >
+          <div className="abda-page" key={location.pathname}>
             <Outlet />
           </div>
         </Content>

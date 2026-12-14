@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from app.core.br_validators import age_from_birth_date
 from app.core.rbac import role_label_pt
 from app.models import (
     Assessment,
@@ -12,9 +13,12 @@ from app.models import (
     Enrollment,
     MessageJob,
     Student,
+    StudentDocument,
     Teacher,
     User,
 )
+from app.services.student_consent import is_study_authorized
+from app.services.student_documents import kind_label
 
 
 def _v(value: Any) -> Any:
@@ -60,14 +64,37 @@ def teacher_public(user: User) -> dict:
     }
 
 
+def student_document_public(doc: StudentDocument) -> dict:
+    return {
+        "id": str(doc.id),
+        "studentId": str(doc.student_id),
+        "kind": doc.kind.value,
+        "kindLabel": kind_label(doc.kind),
+        "originalFilename": doc.original_filename,
+        "contentType": doc.content_type,
+        "sizeBytes": doc.size_bytes,
+        "uploadedByUserId": str(doc.uploaded_by_user_id),
+        "downloadPath": f"/students/{doc.student_id}/documents/{doc.id}/download",
+        "createdAt": _v(doc.created_at),
+        "updatedAt": _v(doc.updated_at),
+    }
+
+
 def student_public(s: Student) -> dict:
+    age = age_from_birth_date(s.birth_date) if s.birth_date else None
+    docs = []
+    if "documents" in s.__dict__ and s.documents is not None:
+        docs = [student_document_public(d) for d in s.documents]
     return {
         "id": str(s.id),
         "fullName": s.full_name,
         "cpf": s.cpf,
+        "rg": s.rg,
         "email": s.email,
         "birthDate": _v(s.birth_date),
+        "age": age,
         "phoneE164": s.phone_e164,
+        "altPhoneE164": s.alt_phone_e164,
         "cep": s.cep,
         "addressStreet": s.address_street,
         "addressNumber": s.address_number,
@@ -76,9 +103,24 @@ def student_public(s: Student) -> dict:
         "addressCity": s.address_city,
         "addressUf": s.address_uf,
         "guardianName": s.guardian_name,
+        "guardianRelationship": s.guardian_relationship,
+        "guardianRg": s.guardian_rg,
         "guardianCpf": s.guardian_cpf,
         "guardianPhoneE164": s.guardian_phone_e164,
+        "courseOrWorkshop": s.course_or_workshop,
+        "schoolShift": _v(s.school_shift),
+        "schedulePreference": s.schedule_preference,
+        "classLocation": s.class_location,
         "whatsappOptIn": s.whatsapp_opt_in,
+        "lgpdConsent": s.lgpd_consent,
+        "enrollmentConsent": s.enrollment_consent,
+        "consentSignerRole": _v(s.consent_signer_role),
+        "consentSignedAt": _v(s.consent_signed_at),
+        "consentSignedPlace": s.consent_signed_place,
+        "signerFullName": s.signer_full_name,
+        "instituteRepresentativeName": s.institute_representative_name,
+        "studyAuthorized": is_study_authorized(s),
+        "documents": docs,
         "notes": s.notes,
         "createdByUserId": str(s.created_by_user_id),
         "createdAt": _v(s.created_at),
