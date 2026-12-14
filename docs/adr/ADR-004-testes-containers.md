@@ -1,21 +1,20 @@
 # ADR-004 — Testes em containers
 
-- **Status:** Aceito
+- **Status:** Aceito (revisado 2026-05-14)
 - **Sistema:** Musicalizar - Abda
-- **Data:** 2026-03-04
+- **Data:** 2026-03-04 · **Revisão:** 2026-05-14
 
 ## Contexto
 
-Ambientes divergentes (dev local vs CI) quebram confiança. O Prompt 0 exige testar tudo em containers.
+Ambientes divergentes (dev local vs CI) quebram confiança. Validar tudo em containers.
 
 ## Decisão
 
-- `docker/docker-compose.test.yml` orquestra db de teste + suítes API (unit, integration, security)
-- `scripts/test-all.sh` é o único entrypoint oficial de verificação
-- Seeds anti-IDOR sempre aplicados antes da suite S
-- Flutter test básico em container Linux na Fase 1; builds nativos de store/desktop no gate de release
+- `docker/docker-compose.test.yml` orquestra foundation-check + imagem API + `pytest`
+- `scripts/test-all.sh` é o entrypoint oficial de verificação
+- Runtime local: `docker/docker-compose.yml` (db, api, worker, web Ant Design)
 
 ## Consequências
 
 - Desenvolvedores e agentes validam com o mesmo comando.
-- Requer Docker disponível; não é opcional para merge na Fase 1+.
+- Requer Docker disponível.

@@ -28,77 +28,27 @@ logs/
 *.dump
 dump/
 
-# Node / NestJS
-node_modules/
-dist/
-build/
-coverage/
-.turbo/
-*.tsbuildinfo
-.npm
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
-
-# Flutter / Dart
-.dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
-.packages
-.pub-cache/
-.pub/
-**/doc/api/
-apps/mobile/.flutter-plugins-dependencies
-apps/mobile/build/
-apps/mobile/.dart_tool/
-apps/mobile/**/*.iml
-**/ios/Flutter/.last_build_id
-**/android/local.properties
-**/android/.gradle/
-**/android/app/debug
-**/android/app/profile
-**/android/app/release
-**/ios/Pods/
-**/ios/.symlinks/
-**/ios/Flutter/Flutter.framework
-**/ios/Flutter/Flutter.podspec
-**/ios/Flutter/Generated.xcconfig
-**/ios/Flutter/ephemeral/
-**/ios/ServiceDefinitions.json
-**/macos/Flutter/ephemeral/
-**/linux/flutter/ephemeral/
-**/windows/flutter/ephemeral/
-**/ios/xcuserdata/
-**/macos/xcuserdata/
-*.apk
-*.aab
-*.ipa
-*.app
-*.dSYM.zip
-*.dSYM
-
-# Prisma / local DB
-prisma/*.db
-prisma/*.db-journal
-*.db
-*.db-journal
+# Python
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
 
 # Docker / test artifacts
 docker/data/
 .tmp/
 .tmp-test/
 test-results/
-playwright-report/
-
-# Python helpers (if any)
-__pycache__/
-.venv/
-venv/
 
 # Misc generated
 *.map
 .cache/
 tmp/
+dist/
+build/
+coverage/

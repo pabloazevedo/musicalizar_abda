@@ -3,7 +3,7 @@
 **Sistema:** Musicalizar - Abda  
 **Domínio:** Gestão e Controle de Escola de Música  
 **Status:** BASELINE OFICIAL  
-**Versão:** 0.1.0  
+**Versão do documento:** 0.1.0 · **Versão do produto:** ver [`VERSION`](../../VERSION)  
 **Papel deste documento:** especificação de referência. Nenhum agente altera contratos compartilhados (schema, endpoints, payloads, RBAC) sem atualizar estes docs e alinhar com o Orquestrador.
 
 ## Premissa central
@@ -25,6 +25,7 @@
 | 6 | [06-fase1-status.md](./06-fase1-status.md) | Status da implementação Fase 1 |
 | 7 | [07-fase2.md](./07-fase2.md) | Escopo e gate da Fase 2 |
 | 8 | [08-fase2-status.md](./08-fase2-status.md) | Status da implementação Fase 2 |
+| 9 | [09-versionamento.md](./09-versionamento.md) | SemVer, CHANGELOG, tags e endpoints |
 
 ## ADRs
 

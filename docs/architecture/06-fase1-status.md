@@ -1,7 +1,9 @@
 # Fase 1 — Status — Musicalizar - Abda
 
-**Status:** GATE FASE 1 VERDE  
-**Validação:** `./scripts/test-all.sh` — foundation + api-unit + api-integration + api-security + flutter-test (containers)
+> **Histórico.** Stack atual: FastAPI + React/Ant Design (`01-stack-e-decisoes.md`). Código NestJS/Flutter/Streamlit removido.
+
+**Status:** GATE FASE 1 VERDE (época NestJS/Flutter)  
+**Validação atual:** `./scripts/test-all.sh` (foundation + pytest)
 
 ## Entregue
 

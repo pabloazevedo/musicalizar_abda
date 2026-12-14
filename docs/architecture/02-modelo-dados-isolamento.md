@@ -28,14 +28,14 @@ AuditLog (append-only)
 | id | uuid PK | |
 | email | citext unique | login |
 | password_hash | text | argon2id |
-| role | enum `COORDINATOR` \| `TEACHER` | |
+| role | enum `COORDINATOR` \| `TEACHER` \| `SYSTEM_ANALYST` | autorização RBAC (ortogonal ao perfil docente) |
 | is_active | bool | |
 | created_at / updated_at | timestamptz | UTC |
 
 ### `teachers`
 | Coluna | Tipo | Notas |
 |--------|------|-------|
-| id | uuid PK | = user.id (1:1) |
+| id | uuid PK | = user.id (1:1); qualquer `role` pode ter ou não perfil docente |
 | cpf | text unique | 11 dígitos, validado |
 | phone_e164 | text | celular BR E.164 |
 | cep / address_* / address_uf | text | endereço BR opcional (completo se CEP) |

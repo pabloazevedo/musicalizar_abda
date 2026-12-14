@@ -1,9 +1,0 @@
-.dart_tool
-build
-.idea
-*.iml
-.flutter-plugins
-.flutter-plugins-dependencies
-**/Pods
-**/xcuserdata
-.DS_Store

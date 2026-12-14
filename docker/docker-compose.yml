@@ -1,4 +1,4 @@
-# Musicalizar - Abda — runtime local (Fase 1+)
+# Musicalizar - Abda — runtime local
 # Uso: docker compose -f docker/docker-compose.yml up --build
 
 name: musicalizar-abda
@@ -22,16 +22,14 @@ services:
 
   api:
     build:
-      context: ../services/api
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: services/api/Dockerfile
     environment:
-      DATABASE_URL: postgresql://musicalizar:musicalizar@db:5432/musicalizar?schema=public
+      DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db:5432/musicalizar
       JWT_ACCESS_SECRET: change-me-in-env-file
-      JWT_REFRESH_SECRET: change-me-in-env-file-too
       WHATSAPP_GATEWAY: fake
-      NODE_ENV: development
-      PORT: 3000
       RUN_SEED: "true"
+      PORT: "3000"
     ports:
       - "3000:3000"
     depends_on:
@@ -40,13 +38,12 @@ services:
 
   worker:
     build:
-      context: ../services/api
-      dockerfile: Dockerfile
-    command: ["node", "dist/worker.js"]
+      context: ..
+      dockerfile: services/api/Dockerfile
+    command: ["python", "-m", "app.worker"]
     environment:
-      DATABASE_URL: postgresql://musicalizar:musicalizar@db:5432/musicalizar?schema=public
+      DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db:5432/musicalizar
       WHATSAPP_GATEWAY: fake
-      NODE_ENV: development
       RUN_SEED: "false"
     depends_on:
       db:
@@ -56,8 +53,10 @@ services:
 
   web:
     build:
-      context: ../apps/mobile
-      dockerfile: Dockerfile.web
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_APP_VERSION: ${APP_VERSION:-}
     ports:
       - "8080:80"
     depends_on:

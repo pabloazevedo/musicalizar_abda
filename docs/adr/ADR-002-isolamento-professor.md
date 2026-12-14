@@ -10,7 +10,8 @@ Professores não podem ver ou alterar dados acadêmicos de colegas. Coordenaçã
 
 ## Decisão
 
-- Papéis: `TEACHER` | `COORDINATOR`
+- Papéis: `TEACHER` | `COORDINATOR` | `SYSTEM_ANALYST`
+- Perfil `Teacher` é ortogonal ao papel: coordenador/analista podem ser professores; professor pode passar a coordenador/analista mantendo o perfil docente
 - Ownership via `class_groups.teacher_id` e `assessments.teacher_id`
 - Aluno visível ao teacher só com enrollment ACTIVE em turma própria
 - Enforcement obrigatório na API; RLS Postgres opcional na Fase 2

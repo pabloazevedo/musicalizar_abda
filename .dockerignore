@@ -1,0 +1,15 @@
+.git
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/venv
+**/dist
+**/.dart_tool
+**/coverage
+docs
+scripts
+*.md
+!VERSION
+.env
+.env.*

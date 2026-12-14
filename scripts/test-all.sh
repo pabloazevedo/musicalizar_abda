@@ -24,16 +24,7 @@ docker compose -f "$COMPOSE_TEST" build api-build
 echo "== api-unit =="
 docker compose -f "$COMPOSE_TEST" run --rm --no-deps api-unit
 
-echo "== api-integration =="
-docker compose -f "$COMPOSE_TEST" run --rm api-integration
-
-echo "== api-security =="
-docker compose -f "$COMPOSE_TEST" run --rm api-security
-
-echo "== flutter-test =="
-docker compose -f "$COMPOSE_TEST" run --rm --no-deps flutter-test
-
 echo "== cleanup =="
 docker compose -f "$COMPOSE_TEST" down -v --remove-orphans >/dev/null 2>&1 || true
 
-echo "== test-all: OK (Fase 2) =="
+echo "== test-all: OK =="

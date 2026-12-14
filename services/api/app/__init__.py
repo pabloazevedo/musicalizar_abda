@@ -1,0 +1,1 @@
+"""Musicalizar - Abda API (FastAPI)."""

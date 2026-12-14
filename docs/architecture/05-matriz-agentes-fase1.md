@@ -5,9 +5,9 @@
 | Agente | Pode alterar | Não pode alterar sozinho |
 |--------|--------------|--------------------------|
 | **Arquitetura / Orquestrador** | ADRs, docs de referência, estrutura de monorepo, RBAC | implementação detalhada de feature sem handoff |
-| **Banco de Dados** | Prisma schema, migrations, índices, seeds de teste | endpoints, UI, regras WhatsApp |
-| **Backend / Mensageria** | NestJS modules, worker, gateway WhatsApp, logs/retry | schema sem sync da spec; UI Flutter |
-| **Frontend / UI** | Flutter M3, navegação, formulários, estados | contratos API; schema; políticas RBAC |
+| **Banco de Dados** | SQLAlchemy models, Alembic, índices, seeds de teste | endpoints, UI, regras WhatsApp |
+| **Backend / Mensageria** | FastAPI routers, worker, gateway WhatsApp, logs/retry | schema sem sync da spec; UI |
+| **Frontend / UI** | React + Ant Design, navegação, formulários, estados | contratos API; schema; políticas RBAC |
 | **Segurança / QA** | testes U/I/S, fixtures anti-IDOR, scan de segredos, hardening checklist | mudar regra de negócio sem abrir issue na spec |
 
 Contratos compartilhados (`openapi.yaml`, `schema.prisma`, matriz RBAC) = **especificação de referência** + aprovação do Orquestrador.
