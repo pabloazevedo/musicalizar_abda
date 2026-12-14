@@ -1,31 +1,32 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { hasTeacherProfile, isStaff } from './rbac';
 
 @Injectable()
 export class AccessService {
   constructor(private readonly prisma: PrismaService) {}
 
-  isCoordinator(user: AuthUser) {
-    return user.role === Role.COORDINATOR;
+  isStaff(user: AuthUser) {
+    return isStaff(user);
   }
 
   async assertClassGroupAccess(user: AuthUser, classGroupId: string) {
     const classGroup = await this.prisma.classGroup.findUnique({ where: { id: classGroupId } });
     if (!classGroup) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Class group not found' });
-    if (!this.isCoordinator(user) && classGroup.teacherId !== user.userId) {
+    if (!isStaff(user) && classGroup.teacherId !== user.userId) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'No access to this class group' });
     }
     return classGroup;
   }
 
-  /** Fase 2: criado pelo professor OU enrollment ACTIVE em turma própria. */
+  /** Criado pelo usuário OU enrollment ACTIVE em turma própria; staff vê tudo. */
   async teacherCanAccessStudent(user: AuthUser, studentId: string): Promise<boolean> {
-    if (this.isCoordinator(user)) return true;
+    if (isStaff(user)) return true;
     const student = await this.prisma.student.findUnique({ where: { id: studentId } });
     if (!student) return false;
     if (student.createdByUserId === user.userId) return true;
+    if (!hasTeacherProfile(user)) return false;
     const enrollment = await this.prisma.enrollment.findFirst({
       where: {
         studentId,

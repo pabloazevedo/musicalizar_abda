@@ -12,7 +12,9 @@ import {
   normalizeAddressInput,
 } from '../common/br/address.dto';
 import { normalizeCpf } from '../common/br/br-validators';
+import { roleLabelPt } from '../common/rbac';
 import { PrismaService } from '../prisma/prisma.service';
+import { AttachTeacherDto } from './dto/attach-teacher.dto';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 import { UpdateTeacherDto } from './dto/update-teacher.dto';
 
@@ -24,6 +26,8 @@ export class TeachersService {
     assertAddressCompleteIfStarted(dto, BadRequestException);
     const email = dto.email.toLowerCase().trim();
     const cpf = normalizeCpf(dto.cpf);
+    const role = dto.role ?? Role.TEACHER;
+    this.assertAssignableRole(role);
 
     const existingEmail = await this.prisma.user.findUnique({ where: { email } });
     if (existingEmail) {
@@ -41,7 +45,7 @@ export class TeachersService {
         email,
         displayName: dto.displayName.trim(),
         passwordHash,
-        role: Role.TEACHER,
+        role,
         teacher: {
           create: {
             cpf,
@@ -59,16 +63,68 @@ export class TeachersService {
         action: 'teacher.create',
         entityType: 'teacher',
         entityId: user.id,
-        meta: { email: user.email, cpf },
+        meta: { email: user.email, cpf, role },
       },
     });
 
     return { data: this.toPublic(user) };
   }
 
+  /** Anexa perfil docente a usuário que ainda não é professor. */
+  async attach(actor: AuthUser, dto: AttachTeacherDto) {
+    assertAddressCompleteIfStarted(dto, BadRequestException);
+    const cpf = normalizeCpf(dto.cpf);
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: dto.userId },
+      include: { teacher: true },
+    });
+    if (!user) {
+      throw new NotFoundException({ code: 'NOT_FOUND', message: 'Usuário não encontrado' });
+    }
+    if (user.teacher) {
+      throw new ConflictException({
+        code: 'CONFLICT',
+        message: 'Usuário já possui perfil de professor',
+      });
+    }
+
+    const existingCpf = await this.prisma.teacher.findUnique({ where: { cpf } });
+    if (existingCpf) {
+      throw new ConflictException({ code: 'CONFLICT', message: 'CPF já cadastrado' });
+    }
+
+    const address = normalizeAddressInput(dto);
+    await this.prisma.teacher.create({
+      data: {
+        id: user.id,
+        cpf,
+        phoneE164: dto.phoneE164,
+        ...address,
+      },
+    });
+
+    const updated = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      include: { teacher: true },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorUserId: actor.userId,
+        action: 'teacher.attach',
+        entityType: 'teacher',
+        entityId: user.id,
+        meta: { role: user.role },
+      },
+    });
+
+    return { data: this.toPublic(updated) };
+  }
+
   async list() {
     const users = await this.prisma.user.findMany({
-      where: { role: Role.TEACHER },
+      where: { teacher: { isNot: null } },
       include: { teacher: true },
       orderBy: { displayName: 'asc' },
     });
@@ -78,7 +134,7 @@ export class TeachersService {
 
   async get(id: string) {
     const user = await this.prisma.user.findFirst({
-      where: { id, role: Role.TEACHER },
+      where: { id, teacher: { isNot: null } },
       include: { teacher: true },
     });
     if (!user) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Teacher not found' });
@@ -88,7 +144,7 @@ export class TeachersService {
   async update(actor: AuthUser, id: string, dto: UpdateTeacherDto) {
     assertAddressCompleteIfStarted(dto, BadRequestException);
     const user = await this.prisma.user.findFirst({
-      where: { id, role: Role.TEACHER },
+      where: { id, teacher: { isNot: null } },
       include: { teacher: true },
     });
     if (!user) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Teacher not found' });
@@ -103,6 +159,8 @@ export class TeachersService {
       }
     }
 
+    if (dto.role) this.assertAssignableRole(dto.role);
+
     const passwordHash = dto.password ? await argon2.hash(dto.password) : undefined;
     const address = normalizeAddressInput(dto);
 
@@ -111,6 +169,7 @@ export class TeachersService {
       data: {
         displayName: dto.displayName?.trim(),
         isActive: dto.isActive,
+        role: dto.role,
         passwordHash,
         teacher: {
           update: {
@@ -133,6 +192,16 @@ export class TeachersService {
     });
 
     return { data: this.toPublic(updated) };
+  }
+
+  private assertAssignableRole(role: Role) {
+    if (
+      role !== Role.TEACHER &&
+      role !== Role.COORDINATOR &&
+      role !== Role.SYSTEM_ANALYST
+    ) {
+      throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Papel inválido' });
+    }
   }
 
   private toPublic(user: {
@@ -159,6 +228,8 @@ export class TeachersService {
       email: user.email,
       displayName: user.displayName,
       role: user.role,
+      roleLabel: roleLabelPt(user.role),
+      isTeacher: !!user.teacher,
       isActive: user.isActive,
       cpf: user.teacher?.cpf ?? null,
       phoneE164: user.teacher?.phoneE164 ?? null,

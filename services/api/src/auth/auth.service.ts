@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
+import { roleLabelPt } from '../common/rbac';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 
@@ -12,7 +13,10 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email.toLowerCase() },
+      include: { teacher: { select: { id: true } } },
+    });
     if (!user || !user.isActive) {
       throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'Invalid credentials' });
     }
@@ -21,8 +25,9 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'Invalid credentials' });
     }
 
+    const isTeacher = !!user.teacher;
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, email: user.email, role: user.role },
+      { sub: user.id, email: user.email, role: user.role, isTeacher },
       { expiresIn: '15m' },
     );
 
@@ -43,7 +48,9 @@ export class AuthService {
           id: user.id,
           email: user.email,
           role: user.role,
+          roleLabel: roleLabelPt(user.role),
           displayName: user.displayName,
+          isTeacher,
         },
       },
     };

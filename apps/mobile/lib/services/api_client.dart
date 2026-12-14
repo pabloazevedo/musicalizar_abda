@@ -78,7 +78,30 @@ class ApiClient {
     user = null;
   }
 
-  bool get isCoordinator => user?['role']?.toString() == 'COORDINATOR';
+  String get role => user?['role']?.toString() ?? '';
+
+  bool get isCoordinator => role == 'COORDINATOR';
+  bool get isTeacherRole => role == 'TEACHER';
+  /// Compat: papel TEACHER (não confundir com [hasTeacherProfile]).
+  bool get isTeacher => isTeacherRole;
+  bool get isSystemAnalyst => role == 'SYSTEM_ANALYST';
+  bool get isStaff => isCoordinator || isSystemAnalyst;
+
+  /// Perfil docente (Teacher) ortogonal ao papel RBAC.
+  bool get hasTeacherProfile => user?['isTeacher'] == true;
+
+  String get roleLabel {
+    switch (role) {
+      case 'COORDINATOR':
+        return 'Coordenador';
+      case 'TEACHER':
+        return 'Professor';
+      case 'SYSTEM_ANALYST':
+        return 'Analista de Sistemas';
+      default:
+        return role.isEmpty ? 'Usuário' : role;
+    }
+  }
 
   Future<List<dynamic>> listTeachers() async {
     final body = await _json('GET', '/teachers');
@@ -87,6 +110,11 @@ class ApiClient {
 
   Future<Map<String, dynamic>> createTeacher(Map<String, dynamic> payload) async {
     final body = await _json('POST', '/teachers', body: payload);
+    return body['data'] as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> attachTeacher(Map<String, dynamic> payload) async {
+    final body = await _json('POST', '/teachers/attach', body: payload);
     return body['data'] as Map<String, dynamic>;
   }
 
@@ -106,11 +134,31 @@ class ApiClient {
   Future<Map<String, dynamic>> createClassGroup({
     required String name,
     String? instrumentOrSubject,
+    String? teacherId,
   }) async {
     final body = await _json('POST', '/class-groups', body: {
       'name': name,
       if (instrumentOrSubject != null) 'instrumentOrSubject': instrumentOrSubject,
+      if (teacherId != null) 'teacherId': teacherId,
     });
+    return body['data'] as Map<String, dynamic>;
+  }
+
+  Future<List<dynamic>> listUsers() async {
+    final body = await _json('GET', '/users');
+    return body['data'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> createStaffUser(Map<String, dynamic> payload) async {
+    final body = await _json('POST', '/users', body: payload);
+    return body['data'] as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateUser(
+    String id,
+    Map<String, dynamic> payload,
+  ) async {
+    final body = await _json('PATCH', '/users/$id', body: payload);
     return body['data'] as Map<String, dynamic>;
   }
 

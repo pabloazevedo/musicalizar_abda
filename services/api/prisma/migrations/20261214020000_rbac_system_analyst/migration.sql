@@ -1,0 +1,2 @@
+-- Papel Analista de Sistemas (RBAC)
+ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'SYSTEM_ANALYST';

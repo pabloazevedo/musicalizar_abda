@@ -21,7 +21,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<AuthUser> {
-    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: { teacher: { select: { id: true } } },
+    });
     if (!user || !user.isActive) {
       throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'Invalid token' });
     }
@@ -30,6 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email: user.email,
       role: user.role,
       displayName: user.displayName,
+      isTeacher: !!user.teacher,
     };
   }
 }

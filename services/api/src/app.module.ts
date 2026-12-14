@@ -9,6 +9,7 @@ import { NoticesModule } from './notices/notices.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StudentsModule } from './students/students.module';
 import { TeachersModule } from './teachers/teachers.module';
+import { UsersModule } from './users/users.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     AuthModule,
     StudentsModule,
     TeachersModule,
+    UsersModule,
     ClassGroupsModule,
     AssessmentsModule,
     NoticesModule,

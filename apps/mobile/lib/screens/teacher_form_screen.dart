@@ -26,6 +26,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
   late final TextEditingController _city;
   late final TextEditingController _uf;
   late bool _active;
+  late String _role;
   bool _obscure = true;
   bool _loading = false;
   String? _error;
@@ -52,6 +53,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
     _city = TextEditingController(text: t?['addressCity']?.toString() ?? '');
     _uf = TextEditingController(text: t?['addressUf']?.toString() ?? '');
     _active = t?['isActive'] as bool? ?? true;
+    _role = t?['role']?.toString() ?? 'TEACHER';
   }
 
   @override
@@ -92,6 +94,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
           'cpf': BrValidators.onlyDigits(_cpf.text),
           'phoneE164': _phone.text.trim(),
           'isActive': _active,
+          'role': _role,
           if (_password.text.isNotEmpty) 'password': _password.text,
           ..._addressPayload(),
         });
@@ -102,6 +105,7 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
           'password': _password.text,
           'cpf': BrValidators.onlyDigits(_cpf.text),
           'phoneE164': _phone.text.trim(),
+          'role': _role,
           ..._addressPayload(),
         });
       }
@@ -157,6 +161,31 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
                     helperText: 'E.164 BR, ex.: +5511999998888',
                   ),
                   validator: BrValidators.mobile,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
+                  value: _role,
+                  decoration: const InputDecoration(
+                    labelText: 'Papel no sistema',
+                    helperText:
+                        'Professor pode ser só docente, ou também coordenador/analista',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'TEACHER', child: Text('Professor')),
+                    DropdownMenuItem(
+                      value: 'COORDINATOR',
+                      child: Text('Coordenador (também professor)'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'SYSTEM_ANALYST',
+                      child: Text('Analista de Sistemas (também professor)'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setState(() => _role = v);
+                  },
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

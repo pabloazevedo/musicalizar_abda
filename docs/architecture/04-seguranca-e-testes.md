@@ -5,7 +5,7 @@
 | Área | Controle |
 |------|----------|
 | Autenticação | Argon2id; JWT access curto; refresh rotacionado; logout invalida refresh |
-| Autorização | RBAC `COORDINATOR` \| `TEACHER` + filtro de ownership em toda query mutável/leitura sensível |
+| Autorização | RBAC `COORDINATOR` \| `TEACHER` \| `SYSTEM_ANALYST` + filtro de ownership em toda query mutável/leitura sensível |
 | Anti-IDOR | Testes que tentam acessar UUID de outro professor → `404` ou `403` (nunca vazamento parcial) |
 | Validação | DTO/class-validator (ou Zod) em toda entrada; E.164; enums fechados; pageSize ≤ 100 |
 | Rate limit | Login e `POST /notices` limitados por IP/user (ex. 10/min login, 30/min notices) |

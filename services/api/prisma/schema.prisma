@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   COORDINATOR
   TEACHER
+  SYSTEM_ANALYST
 }
 
 enum EnrollmentStatus {

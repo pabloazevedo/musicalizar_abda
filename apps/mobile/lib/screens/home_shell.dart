@@ -6,8 +6,9 @@ import 'login_screen.dart';
 import 'notices_screen.dart';
 import 'students_screen.dart';
 import 'teachers_screen.dart';
+import 'users_screen.dart';
 
-enum AppSection { classes, students, teachers, notices }
+enum AppSection { classes, students, teachers, users, notices }
 
 class _NavItem {
   const _NavItem({
@@ -53,12 +54,19 @@ class _HomeShellState extends State<HomeShell> {
         icon: Icons.school_outlined,
         selectedIcon: Icons.school,
       ),
-      if (widget.api.isCoordinator)
+      if (widget.api.isStaff)
         const _NavItem(
           section: AppSection.teachers,
           label: 'Professores',
           icon: Icons.badge_outlined,
           selectedIcon: Icons.badge,
+        ),
+      if (widget.api.isSystemAnalyst)
+        const _NavItem(
+          section: AppSection.users,
+          label: 'Usuários',
+          icon: Icons.manage_accounts_outlined,
+          selectedIcon: Icons.manage_accounts,
         ),
       const _NavItem(
         section: AppSection.notices,
@@ -112,6 +120,8 @@ class _HomeShellState extends State<HomeShell> {
         return StudentsScreen(api: widget.api);
       case AppSection.teachers:
         return TeachersScreen(api: widget.api);
+      case AppSection.users:
+        return UsersScreen(api: widget.api);
       case AppSection.notices:
         return NoticesScreen(api: widget.api);
     }
@@ -126,7 +136,7 @@ class _HomeShellState extends State<HomeShell> {
     final scheme = Theme.of(context).colorScheme;
     final userName = widget.api.user?['displayName']?.toString() ?? 'Usuário';
     final userEmail = widget.api.user?['email']?.toString() ?? '';
-    final role = widget.api.isCoordinator ? 'Coordenação' : 'Professor';
+    final role = widget.api.roleLabel;
     final items = _items;
 
     return Scaffold(

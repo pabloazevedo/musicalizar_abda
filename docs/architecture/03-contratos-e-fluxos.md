@@ -5,12 +5,15 @@ Auth: `Authorization: Bearer <access_token>`
 
 ## Papéis (RBAC resumido)
 
-| Recurso | TEACHER | COORDINATOR |
-|---------|---------|-------------|
-| Próprias turmas/alunos/presenças/avaliações | CRUD no escopo | CRUD global |
-| Usuários / professores | — | CRUD |
-| Avisos WhatsApp no próprio segmento | criar/disparar | criar/disparar (qualquer segmento autorizado) |
-| Audit logs | — | leitura |
+**Papel (`role`) e perfil docente (`Teacher`) são ortogonais.** Qualquer papel pode ter ou não perfil de professor; quem tem perfil pode ser dono de turma. Login devolve `isTeacher` além de `role`.
+
+| Recurso | TEACHER (Professor) | COORDINATOR (Coordenador) | SYSTEM_ANALYST (Analista de Sistemas) |
+|---------|---------------------|---------------------------|----------------------------------------|
+| Turmas/alunos/chamada/avaliações | CRUD no próprio escopo (se `isTeacher`) | CRUD global; pode ser dono se `isTeacher` | CRUD global; pode ser dono se `isTeacher` |
+| Professores (`/teachers`) | — | CRUD + `POST /teachers/attach` | CRUD + attach |
+| Usuários staff (`/users`) | — | — | CRUD (`alsoTeacher` opcional) |
+| Avisos WhatsApp | criar no próprio segmento | qualquer segmento autorizado | qualquer segmento autorizado |
+| Audit logs | — | leitura | leitura / administração |
 
 Códigos de erro estáveis: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `CONFLICT`, `RATE_LIMITED`.
 
@@ -27,7 +30,14 @@ Códigos de erro estáveis: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATIO
   "data": {
     "accessToken": "...",
     "expiresIn": 900,
-    "user": { "id": "...", "email": "...", "role": "TEACHER", "displayName": "Ana" }
+    "user": {
+      "id": "...",
+      "email": "...",
+      "role": "TEACHER",
+      "roleLabel": "Professor",
+      "displayName": "Ana",
+      "isTeacher": true
+    }
   }
 }
 ```
@@ -44,13 +54,20 @@ Códigos de erro estáveis: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATIO
   "email": "prof@abda.org",
   "displayName": "Ana Silva",
   "password": "SenhaForte1",
-  "phoneE164": "+5511999999999"
+  "cpf": "39053344705",
+  "phoneE164": "+5511999999999",
+  "role": "TEACHER"
 }
 ```
-Somente `COORDINATOR`. Cria `User` + `Teacher`.
+`role` opcional (`TEACHER` | `COORDINATOR` | `SYSTEM_ANALYST`): cria usuário com esse papel **e** perfil docente. Staff sem perfil usa `alsoTeacher` em `/users` ou:
+
+### `POST /teachers/attach`
+```json
+{ "userId": "...", "cpf": "...", "phoneE164": "+5511..." }
+```
 
 ### `GET /teachers` · `GET /teachers/:id` · `PATCH /teachers/:id`
-Patch pode alterar `displayName`, `phoneE164`, `isActive`, `password`.
+Lista quem tem perfil `Teacher` (qualquer papel). Patch pode alterar `displayName`, `phoneE164`, `isActive`, `password`, `role`.
 
 ---
 

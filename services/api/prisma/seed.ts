@@ -7,6 +7,7 @@ const IDS = {
   coordinator: '11111111-1111-4111-8111-111111111111',
   teacherA: '22222222-2222-4222-8222-222222222222',
   teacherB: '33333333-3333-4333-8333-333333333333',
+  analyst: '99999999-9999-4999-8999-999999999999',
   studentA: '44444444-4444-4444-8444-444444444444',
   studentB: '55555555-5555-4555-8555-555555555555',
   classA: '66666666-6666-4666-8666-666666666666',
@@ -65,6 +66,14 @@ async function main() {
     password: 'TeacherB123!',
   });
 
+  const analyst = await upsertUser({
+    id: IDS.analyst,
+    email: 'analista@musicalizar.abda',
+    role: Role.SYSTEM_ANALYST,
+    displayName: 'Analista de Sistemas',
+    password: 'Analyst123!',
+  });
+
   await prisma.teacher.upsert({
     where: { id: teacherA.id },
     update: {
@@ -111,6 +120,32 @@ async function main() {
       addressNeighborhood: 'Copacabana',
       addressCity: 'Rio de Janeiro',
       addressUf: 'RJ',
+    },
+  });
+
+  // Coordenador e Analista também podem ser professores (perfil docente ortogonal).
+  await prisma.teacher.upsert({
+    where: { id: coordinator.id },
+    update: {
+      cpf: '11144477735',
+      phoneE164: '+5511990000010',
+    },
+    create: {
+      id: coordinator.id,
+      cpf: '11144477735',
+      phoneE164: '+5511990000010',
+    },
+  });
+  await prisma.teacher.upsert({
+    where: { id: analyst.id },
+    update: {
+      cpf: '86288366757',
+      phoneE164: '+5511990000011',
+    },
+    create: {
+      id: analyst.id,
+      cpf: '86288366757',
+      phoneE164: '+5511990000011',
     },
   });
 
@@ -262,11 +297,15 @@ async function main() {
       actorUserId: coordinator.id,
       action: 'seed.completed',
       entityType: 'system',
-      meta: { teachers: [teacherA.email, teacherB.email] },
+      meta: {
+        teachers: [teacherA.email, teacherB.email],
+        analyst: analyst.email,
+        roles: ['COORDINATOR', 'TEACHER', 'SYSTEM_ANALYST'],
+      },
     },
   });
 
-  console.log('Seed OK — anti-IDOR fixtures ready');
+  console.log('Seed OK — RBAC fixtures ready (coord / teacher / analyst)');
 }
 
 main()

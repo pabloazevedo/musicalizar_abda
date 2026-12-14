@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional, IsString, MinLength } from 'class-validator';
+import { Role } from '@prisma/client';
+import { IsBoolean, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 import { BrazilianAddressFieldsDto } from '../../common/br/address.dto';
 import { IsBrazilianMobileE164, IsCpf } from '../../common/br/br-validators';
 
@@ -24,4 +25,9 @@ export class UpdateTeacherDto extends BrazilianAddressFieldsDto {
   @IsString()
   @MinLength(8)
   password?: string;
+
+  /** Papel RBAC: professor pode virar coordenador/analista (perfil docente permanece). */
+  @IsOptional()
+  @IsEnum(Role)
+  role?: Role;
 }

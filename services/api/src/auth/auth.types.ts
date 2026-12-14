@@ -5,4 +5,6 @@ export type AuthUser = {
   email: string;
   role: Role;
   displayName: string;
+  /** Possui perfil docente (pode ser dono de turma), independente do papel RBAC. */
+  isTeacher: boolean;
 };

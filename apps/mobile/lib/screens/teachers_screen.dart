@@ -137,12 +137,27 @@ class _TeachersScreenState extends State<TeachersScreen> {
                       subtitle: Text(
                         [
                           item['email']?.toString() ?? '',
+                          item['roleLabel']?.toString() ?? item['role']?.toString() ?? '',
                           if (item['phoneE164'] != null) item['phoneE164'].toString(),
                         ].where((e) => e.isNotEmpty).join(' · '),
                       ),
-                      trailing: StatusChip(
-                        label: active ? 'Ativo' : 'Inativo',
-                        tone: active ? StatusChipTone.success : StatusChipTone.neutral,
+                      trailing: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          StatusChip(
+                            label: item['roleLabel']?.toString() ??
+                                item['role']?.toString() ??
+                                'Professor',
+                            tone: StatusChipTone.info,
+                          ),
+                          StatusChip(
+                            label: active ? 'Ativo' : 'Inativo',
+                            tone: active
+                                ? StatusChipTone.success
+                                : StatusChipTone.neutral,
+                          ),
+                        ],
                       ),
                     ),
                   );

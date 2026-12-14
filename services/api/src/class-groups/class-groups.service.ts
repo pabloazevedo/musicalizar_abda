@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { AuthUser } from '../auth/auth.types';
 import { AccessService } from '../common/access.service';
+import { canOwnClassGroups, hasTeacherProfile, isStaff } from '../common/rbac';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateClassGroupDto } from './dto/create-class-group.dto';
 
@@ -13,16 +13,35 @@ export class ClassGroupsService {
   ) {}
 
   async create(user: AuthUser, dto: CreateClassGroupDto) {
-    let teacherId = user.userId;
-    if (user.role === Role.COORDINATOR && dto.teacherId) {
-      teacherId = dto.teacherId;
-    } else if (dto.teacherId && dto.teacherId !== user.userId) {
-      throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Cannot assign other teacher' });
-    }
+    let teacherId = dto.teacherId;
 
-    if (user.role === Role.TEACHER) {
-      const teacher = await this.prisma.teacher.findUnique({ where: { id: user.userId } });
-      if (!teacher) throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Not a teacher' });
+    if (teacherId) {
+      if (!isStaff(user) && teacherId !== user.userId) {
+        throw new ForbiddenException({
+          code: 'FORBIDDEN',
+          message: 'Cannot assign other teacher',
+        });
+      }
+      const teacher = await this.prisma.teacher.findUnique({ where: { id: teacherId } });
+      if (!teacher) {
+        throw new ForbiddenException({
+          code: 'FORBIDDEN',
+          message: 'teacherId não possui perfil docente',
+        });
+      }
+    } else if (canOwnClassGroups(user)) {
+      teacherId = user.userId;
+    } else if (isStaff(user)) {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message:
+          'Informe teacherId ou vincule um perfil de professor à sua conta para criar turma',
+      });
+    } else {
+      throw new ForbiddenException({
+        code: 'FORBIDDEN',
+        message: 'Perfil de professor necessário para criar turma',
+      });
     }
 
     const data = await this.prisma.classGroup.create({
@@ -31,7 +50,7 @@ export class ClassGroupsService {
         instrumentOrSubject: dto.instrumentOrSubject,
         weekday: dto.weekday,
         startsAtLocal: dto.startsAtLocal,
-        teacherId,
+        teacherId: teacherId!,
         createdByUserId: user.userId,
       },
     });
@@ -39,8 +58,13 @@ export class ClassGroupsService {
   }
 
   async list(user: AuthUser) {
-    const where =
-      user.role === Role.COORDINATOR ? {} : { teacherId: user.userId, isActive: true };
+    // Staff vê tudo; quem tem só perfil docente (ex.: TEACHER) vê as próprias.
+    // Staff que também é professor continua vendo tudo (gestão).
+    const where = isStaff(user)
+      ? {}
+      : hasTeacherProfile(user)
+        ? { teacherId: user.userId, isActive: true }
+        : { teacherId: user.userId, isActive: true };
     const data = await this.prisma.classGroup.findMany({
       where,
       orderBy: { name: 'asc' },

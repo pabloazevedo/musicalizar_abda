@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { NoticeSegment, Role } from '@prisma/client';
+import { NoticeSegment } from '@prisma/client';
 import { AuthUser } from '../auth/auth.types';
 import { AccessService } from '../common/access.service';
+import { isStaff } from '../common/rbac';
 import { PrismaService } from '../prisma/prisma.service';
 import { MessageWorkerService } from '../whatsapp/message-worker.service';
 import { CreateNoticeDto } from './dto/create-notice.dto';
@@ -62,7 +63,7 @@ export class NoticesService {
   async jobs(user: AuthUser, noticeId: string) {
     const notice = await this.prisma.notice.findUnique({ where: { id: noticeId } });
     if (!notice) throw new NotFoundException({ code: 'NOT_FOUND', message: 'Notice not found' });
-    if (user.role !== Role.COORDINATOR && notice.createdByUserId !== user.userId) {
+    if (!isStaff(user) && notice.createdByUserId !== user.userId) {
       throw new NotFoundException({ code: 'NOT_FOUND', message: 'Notice not found' });
     }
     const data = await this.prisma.messageJob.findMany({ where: { noticeId } });
@@ -83,14 +84,13 @@ export class NoticesService {
 
     if (dto.segment === NoticeSegment.MY_STUDENTS) {
       const students = await this.prisma.student.findMany({
-        where:
-          user.role === Role.COORDINATOR
-            ? {}
-            : {
-                enrollments: {
-                  some: { status: 'ACTIVE', classGroup: { teacherId: user.userId } },
-                },
+        where: isStaff(user)
+          ? {}
+          : {
+              enrollments: {
+                some: { status: 'ACTIVE', classGroup: { teacherId: user.userId } },
               },
+            },
       });
       return students.map((s) => ({
         phone: s.guardianPhoneE164 || s.phoneE164,

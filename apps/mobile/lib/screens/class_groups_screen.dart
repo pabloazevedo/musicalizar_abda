@@ -37,46 +37,82 @@ class _ClassGroupsScreenState extends State<ClassGroupsScreen> {
     final name = TextEditingController();
     final instrument = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    String? teacherId;
+    List<Map<String, dynamic>> teachers = const [];
+
+    if (widget.api.isStaff) {
+      try {
+        teachers = (await widget.api.listTeachers()).cast<Map<String, dynamic>>();
+        if (teachers.isNotEmpty) {
+          teacherId = teachers.first['id'] as String?;
+        }
+      } catch (_) {
+        // dialog still opens; validation will catch missing teacher
+      }
+    }
+
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.groups_outlined),
-        title: const Text('Nova turma'),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: name,
-                autofocus: true,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'Nome da turma'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Informe o nome' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: instrument,
-                decoration: const InputDecoration(
-                  labelText: 'Instrumento / matéria',
-                  hintText: 'Opcional',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          icon: const Icon(Icons.groups_outlined),
+          title: const Text('Nova turma'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: name,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Nome da turma'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Informe o nome' : null,
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: instrument,
+                  decoration: const InputDecoration(
+                    labelText: 'Instrumento / matéria',
+                    hintText: 'Opcional',
+                  ),
+                ),
+                if (widget.api.isStaff) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    // ignore: deprecated_member_use
+                    value: teacherId,
+                    decoration: const InputDecoration(labelText: 'Professor responsável'),
+                    items: teachers
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t['id'] as String?,
+                            child: Text(t['displayName']?.toString() ?? t['email']?.toString() ?? ''),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setLocal(() => teacherId = v),
+                    validator: (v) =>
+                        (v == null || v.isEmpty) ? 'Selecione o professor' : null,
+                  ),
+                ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Criar'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(ctx, true);
-              }
-            },
-            child: const Text('Criar'),
-          ),
-        ],
       ),
     );
     if (ok != true) return;
@@ -85,6 +121,7 @@ class _ClassGroupsScreenState extends State<ClassGroupsScreen> {
         name: name.text.trim(),
         instrumentOrSubject:
             instrument.text.trim().isEmpty ? null : instrument.text.trim(),
+        teacherId: widget.api.isStaff ? teacherId : null,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

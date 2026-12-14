@@ -4,7 +4,6 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
 import { AuthUser } from '../auth/auth.types';
 import {
   assertAddressCompleteIfStarted,
@@ -12,6 +11,7 @@ import {
 } from '../common/br/address.dto';
 import { ageFromBirthDate, normalizeCpf } from '../common/br/br-validators';
 import { AccessService } from '../common/access.service';
+import { isStaff } from '../common/rbac';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
@@ -59,7 +59,7 @@ export class StudentsService {
   }
 
   async list(user: AuthUser) {
-    if (user.role === Role.COORDINATOR) {
+    if (isStaff(user)) {
       const data = await this.prisma.student.findMany({ orderBy: { fullName: 'asc' } });
       return { data, meta: { page: 1, pageSize: data.length, total: data.length } };
     }

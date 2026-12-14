@@ -120,6 +120,50 @@ describe('Security anti-IDOR', () => {
       });
     expect(create.status).toBe(403);
   });
+
+  it('teacher cannot access users admin endpoints', async () => {
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${tokenB}`);
+    expect(list.status).toBe(403);
+
+    const create = await request(app.getHttpServer())
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({
+        email: 'hack@musicalizar.abda',
+        displayName: 'Hack',
+        password: 'SenhaForte1',
+        role: 'SYSTEM_ANALYST',
+      });
+    expect(create.status).toBe(403);
+  });
+
+  it('analyst can list users and coordinator cannot', async () => {
+    const analystLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'analista@musicalizar.abda', password: 'Analyst123!' });
+    expect([200, 201]).toContain(analystLogin.status);
+    expect(analystLogin.body.data.user.role).toBe('SYSTEM_ANALYST');
+    const analystToken = analystLogin.body.data.accessToken as string;
+
+    const analystList = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${analystToken}`);
+    expect(analystList.status).toBe(200);
+    expect(analystList.body.data.length).toBeGreaterThan(0);
+
+    const coordLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'coord@musicalizar.abda', password: 'Coord123!' });
+    expect([200, 201]).toContain(coordLogin.status);
+    const coordToken = coordLogin.body.data.accessToken as string;
+
+    const coordList = await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${coordToken}`);
+    expect(coordList.status).toBe(403);
+  });
 });
 
 
