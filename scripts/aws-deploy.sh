@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Musicalizar - Abda — deploy AWS baixo custo (EC2 + Compose + S3)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TEMPLATE="$ROOT/infra/aws/cloudformation/low-cost.yml"
+STACK_NAME="${STACK_NAME:-musicalizar-abda}"
+AWS_REGION="${AWS_REGION:-sa-east-1}"
+INSTANCE_TYPE="${INSTANCE_TYPE:-t4g.small}"
+
+usage() {
+  cat <<EOF
+Uso: $0 <create|update|bootstrap|status|outputs|delete>
+
+  create      Cria stack CloudFormation (EC2+EIP+S3+IAM)
+  update      Atualiza stack
+  bootstrap   Copia app para o host e sobe docker-compose.aws.yml
+  status      Status da stack + ping HTTP
+  outputs     Imprime outputs CFN
+  delete      Remove a stack (bucket S3 é Retain)
+
+Variáveis: AWS_REGION KEY_NAME STACK_NAME INSTANCE_TYPE ALLOWED_SSH_CIDR REPO_URL
+EOF
+}
+
+require_aws() {
+  command -v aws >/dev/null || { echo "AWS CLI obrigatório" >&2; exit 1; }
+}
+
+cfn_outputs() {
+  aws cloudformation describe-stacks \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" \
+    --query 'Stacks[0].Outputs' \
+    --output table
+}
+
+output_value() {
+  local key="$1"
+  aws cloudformation describe-stacks \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" \
+    --query "Stacks[0].Outputs[?OutputKey=='${key}'].OutputValue | [0]" \
+    --output text
+}
+
+cmd_create() {
+  require_aws
+  if [[ -z "${KEY_NAME:-}" ]]; then
+    echo "Defina KEY_NAME=<seu-keypair-ec2>" >&2
+    exit 1
+  fi
+  local params=(
+    "ParameterKey=KeyName,ParameterValue=${KEY_NAME}"
+    "ParameterKey=InstanceType,ParameterValue=${INSTANCE_TYPE}"
+  )
+  if [[ -n "${ALLOWED_SSH_CIDR:-}" ]]; then
+    params+=("ParameterKey=AllowedSshCidr,ParameterValue=${ALLOWED_SSH_CIDR}")
+  fi
+
+  echo "== create-stack ${STACK_NAME} (${AWS_REGION}) =="
+  aws cloudformation create-stack \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" \
+    --template-body "file://${TEMPLATE}" \
+    --capabilities CAPABILITY_NAMED_IAM \
+    --parameters "${params[@]}"
+
+  aws cloudformation wait stack-create-complete \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION"
+  cfn_outputs
+}
+
+cmd_update() {
+  require_aws
+  if [[ -z "${KEY_NAME:-}" ]]; then
+    echo "Defina KEY_NAME=<seu-keypair-ec2>" >&2
+    exit 1
+  fi
+  local params=(
+    "ParameterKey=KeyName,ParameterValue=${KEY_NAME}"
+    "ParameterKey=InstanceType,ParameterValue=${INSTANCE_TYPE}"
+  )
+  if [[ -n "${ALLOWED_SSH_CIDR:-}" ]]; then
+    params+=("ParameterKey=AllowedSshCidr,ParameterValue=${ALLOWED_SSH_CIDR}")
+  fi
+  echo "== update-stack ${STACK_NAME} =="
+  aws cloudformation update-stack \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" \
+    --template-body "file://${TEMPLATE}" \
+    --capabilities CAPABILITY_NAMED_IAM \
+    --parameters "${params[@]}" || true
+  aws cloudformation wait stack-update-complete \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" || true
+  cfn_outputs
+}
+
+cmd_bootstrap() {
+  require_aws
+  local ip instance_id bucket
+  ip="$(output_value PublicIP)"
+  instance_id="$(output_value InstanceId)"
+  bucket="$(output_value UploadsBucketName)"
+  if [[ -z "$ip" || "$ip" == "None" ]]; then
+    echo "Stack sem PublicIP — rode create antes" >&2
+    exit 1
+  fi
+
+  local jwt="${JWT_ACCESS_SECRET:-$(openssl rand -hex 32)}"
+  local pgpass="${POSTGRES_PASSWORD:-$(openssl rand -hex 16)}"
+
+  echo "== empacotando código =="
+  local archive
+  archive="$(mktemp -t musicalizar-XXXXXX.tgz)"
+  tar -C "$ROOT" \
+    --exclude='.git' \
+    --exclude='node_modules' \
+    --exclude='**/__pycache__' \
+    --exclude='.venv' \
+    --exclude='apps/web/dist' \
+    -czf "$archive" .
+
+  echo "== enviando para ${ip} (${instance_id}) =="
+  if [[ -n "${SSH_KEY:-}" ]]; then
+    scp -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" "$archive" "ec2-user@${ip}:/tmp/musicalizar.tgz"
+    scp -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" \
+      "$ROOT/scripts/aws-host-bootstrap.sh" "ec2-user@${ip}:/tmp/aws-host-bootstrap.sh"
+    ssh -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" "ec2-user@${ip}" \
+      "sudo bash /tmp/aws-host-bootstrap.sh '${bucket}' '${AWS_REGION}' '${jwt}' '${pgpass}'"
+  else
+    echo "Sem SSH_KEY — use SSM SendCommand"
+    aws ssm send-command \
+      --region "$AWS_REGION" \
+      --instance-ids "$instance_id" \
+      --document-name AWS-RunShellScript \
+      --parameters "commands=[
+        \"curl -fsSL https://raw.githubusercontent.com/placeholder/skip || true\",
+        \"echo 'Prefer SSH_KEY=./key.pem $0 bootstrap for full copy'\"
+      ]" >/dev/null
+    echo "Defina SSH_KEY=/path/to/key.pem e rode bootstrap de novo para copiar o código." >&2
+    echo "IP: $ip  Bucket: $bucket" >&2
+    rm -f "$archive"
+    exit 1
+  fi
+  rm -f "$archive"
+  echo "== app: http://${ip} =="
+  echo "Guarde POSTGRES_PASSWORD / JWT (gerados se não definidos no ambiente)."
+}
+
+cmd_status() {
+  require_aws
+  aws cloudformation describe-stacks \
+    --stack-name "$STACK_NAME" \
+    --region "$AWS_REGION" \
+    --query 'Stacks[0].StackStatus' \
+    --output text
+  local ip
+  ip="$(output_value PublicIP || true)"
+  if [[ -n "$ip" && "$ip" != "None" ]]; then
+    curl -fsS -o /dev/null -w "HTTP %{http_code}\n" "http://${ip}/" || true
+    curl -fsS "http://${ip}/api/v1/version" || curl -fsS "http://${ip}:3000/version" || true
+    echo
+  fi
+}
+
+cmd_delete() {
+  require_aws
+  echo "== delete-stack ${STACK_NAME} (S3 Retain) =="
+  aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$AWS_REGION"
+  aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME" --region "$AWS_REGION"
+}
+
+main() {
+  local cmd="${1:-}"
+  case "$cmd" in
+    create) cmd_create ;;
+    update) cmd_update ;;
+    bootstrap) cmd_bootstrap ;;
+    status) cmd_status ;;
+    outputs) require_aws; cfn_outputs ;;
+    delete) cmd_delete ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+main "$@"

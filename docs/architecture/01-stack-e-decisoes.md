@@ -11,6 +11,7 @@
 | Jobs WhatsApp | Tabela `message_jobs` + worker (container irmão) | Retentativas sem Redis/Kafka |
 | WhatsApp provider | Adapter `WhatsAppGateway` (`fake` \| `cloud`) | Troca de provedor sem reescrever regras |
 | Empacote/teste | **Docker Compose** | API, DB, worker, web e pytest |
+| Produção AWS (v1) | **1× EC2 + Compose + S3** | Baixo custo; sem ALB/NAT/RDS (ADR-005) |
 
 ## Topologia (monólito modular)
 

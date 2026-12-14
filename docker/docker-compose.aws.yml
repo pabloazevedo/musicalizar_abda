@@ -1,0 +1,79 @@
+# Produção baixo custo na EC2 — só a porta 80 publicada
+# Uso no host: docker compose -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build
+
+name: musicalizar-abda
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-musicalizar}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-musicalizar}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-musicalizar}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-musicalizar}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+      WHATSAPP_GATEWAY: ${WHATSAPP_GATEWAY:-fake}
+      RUN_SEED: ${RUN_SEED:-false}
+      PORT: "3000"
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+      S3_UPLOADS_BUCKET: ${S3_UPLOADS_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-sa-east-1}
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-musicalizar}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-musicalizar}
+      WHATSAPP_GATEWAY: ${WHATSAPP_GATEWAY:-fake}
+      RUN_SEED: "false"
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+      S3_UPLOADS_BUCKET: ${S3_UPLOADS_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-sa-east-1}
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_APP_VERSION: ${APP_VERSION:-}
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:

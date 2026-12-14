@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -26,9 +26,10 @@ from app.services.student_consent import (
 )
 from app.services.student_documents import (
     StudentDocumentError,
-    absolute_path,
     delete_if_exists,
     kind_label,
+    object_exists,
+    open_bytes,
     read_upload,
     relative_storage_path,
     write_bytes,
@@ -336,14 +337,22 @@ def download_student_document(
         raise HTTPException(
             status_code=404, detail={"code": "NOT_FOUND", "message": "Documento não encontrado"}
         )
-    path = absolute_path(doc.storage_path)
-    if not path.is_file():
+    if not object_exists(doc.storage_path):
         raise HTTPException(
             status_code=404,
             detail={"code": "NOT_FOUND", "message": "Arquivo não encontrado no armazenamento"},
         )
-    return FileResponse(
-        path,
+    try:
+        payload = open_bytes(doc.storage_path)
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "Arquivo não encontrado no armazenamento"},
+        ) from exc
+    return Response(
+        content=payload,
         media_type=doc.content_type,
-        filename=doc.original_filename,
+        headers={
+            "Content-Disposition": f'attachment; filename="{doc.original_filename}"',
+        },
     )
