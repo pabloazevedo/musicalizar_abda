@@ -1,4 +1,8 @@
+import pytest
+
 from app.core.version import get_version, version_payload
+
+pytestmark = pytest.mark.unit
 
 
 def test_version_semver_shape():

@@ -38,4 +38,20 @@ services:
     environment:
       JWT_ACCESS_SECRET: test-access
       DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db-test:5432/musicalizar_test
-    entrypoint: ["pytest", "-q"]
+    entrypoint: ["pytest", "-q", "-m", "unit"]
+
+  api-integration:
+    image: musicalizar-abda-api:test
+    working_dir: /app
+    environment:
+      JWT_ACCESS_SECRET: test-access
+      DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db-test:5432/musicalizar_test
+    depends_on:
+      db-test:
+        condition: service_healthy
+    entrypoint:
+      [
+        "sh",
+        "-c",
+        "python -m scripts.bootstrap_db && pytest -q -m integration",
+      ]

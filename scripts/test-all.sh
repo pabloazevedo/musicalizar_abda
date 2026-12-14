@@ -24,6 +24,9 @@ docker compose -f "$COMPOSE_TEST" build api-build
 echo "== api-unit =="
 docker compose -f "$COMPOSE_TEST" run --rm --no-deps api-unit
 
+echo "== api-integration =="
+docker compose -f "$COMPOSE_TEST" run --rm api-integration
+
 echo "== cleanup =="
 docker compose -f "$COMPOSE_TEST" down -v --remove-orphans >/dev/null 2>&1 || true
 

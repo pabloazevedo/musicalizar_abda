@@ -1,3 +1,5 @@
+import pytest
+
 from app.core.rbac import (
     AuthUser,
     Role,
@@ -10,6 +12,8 @@ from app.core.rbac import (
     is_teacher_role,
     role_label_pt,
 )
+
+pytestmark = pytest.mark.unit
 
 
 def user(role: Role, is_teacher: bool = False) -> AuthUser:

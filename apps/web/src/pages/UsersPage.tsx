@@ -8,11 +8,11 @@ import {
   Switch,
   Table,
   Tag,
-  Typography,
   message,
 } from 'antd';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { PageHeader } from '../components/PageHeader';
 
 type Row = Record<string, unknown>;
 
@@ -22,56 +22,74 @@ export function UsersPage() {
   const [roleUser, setRoleUser] = useState<Row | null>(null);
   const [attachUser, setAttachUser] = useState<Row | null>(null);
   const [alsoTeacher, setAlsoTeacher] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const reload = async () => setRows(await api.listUsers());
+  const reload = async () => {
+    setLoading(true);
+    try {
+      setRows(await api.listUsers());
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     void reload().catch((e: Error) => message.error(e.message));
   }, []);
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Usuários
-        </Typography.Title>
-        <Button type="primary" onClick={() => setCreateOpen(true)}>
-          Novo staff
-        </Button>
-      </Space>
-      <Table
-        rowKey={(r) => String(r.id)}
-        dataSource={rows}
-        columns={[
-          { title: 'Nome', dataIndex: 'displayName' },
-          { title: 'E-mail', dataIndex: 'email' },
-          {
-            title: 'Papel',
-            dataIndex: 'roleLabel',
-            render: (v: string) => <Tag color="geekblue">{v}</Tag>,
-          },
-          {
-            title: 'Docente',
-            dataIndex: 'isTeacher',
-            render: (v: boolean) => (v ? <Tag color="green">Sim</Tag> : '—'),
-          },
-          {
-            title: 'Ações',
-            render: (_, r) => (
-              <Space>
-                <Button size="small" onClick={() => setRoleUser(r)}>
-                  Papel
-                </Button>
-                {!r.isTeacher && (
-                  <Button size="small" onClick={() => setAttachUser(r)}>
-                    Vincular professor
-                  </Button>
-                )}
-              </Space>
-            ),
-          },
-        ]}
+    <div>
+      <PageHeader
+        title="Usuários"
+        subtitle="Papel e perfil docente são independentes."
+        extra={
+          <Button type="primary" onClick={() => setCreateOpen(true)}>
+            Novo staff
+          </Button>
+        }
       />
+
+      <div className="abda-surface-panel">
+        <Table
+          loading={loading}
+          rowKey={(r) => String(r.id)}
+          dataSource={rows}
+          columns={[
+            {
+              title: 'Nome',
+              dataIndex: 'displayName',
+              render: (v: string) => <strong>{v}</strong>,
+            },
+            { title: 'E-mail', dataIndex: 'email' },
+            {
+              title: 'Papel',
+              dataIndex: 'roleLabel',
+              render: (v: string) => <Tag color="geekblue">{v}</Tag>,
+            },
+            {
+              title: 'Docente',
+              dataIndex: 'isTeacher',
+              render: (v: boolean) =>
+                v ? <Tag color="success">Sim</Tag> : <span style={{ color: '#9aa6b8' }}>—</span>,
+            },
+            {
+              title: 'Ações',
+              render: (_, r) => (
+                <Space>
+                  <Button size="small" onClick={() => setRoleUser(r)}>
+                    Papel
+                  </Button>
+                  {!r.isTeacher && (
+                    <Button size="small" onClick={() => setAttachUser(r)}>
+                      Vincular professor
+                    </Button>
+                  )}
+                </Space>
+              ),
+            },
+          ]}
+        />
+      </div>
 
       <Modal
         title="Novo staff"
@@ -82,6 +100,7 @@ export function UsersPage() {
       >
         <Form
           layout="vertical"
+          requiredMark={false}
           initialValues={{ role: 'COORDINATOR', phoneE164: '+55' }}
           onFinish={async (v) => {
             try {
@@ -151,6 +170,7 @@ export function UsersPage() {
       >
         <Form
           layout="vertical"
+          requiredMark={false}
           initialValues={{ role: roleUser?.role }}
           onFinish={async (v: { role: string }) => {
             try {
@@ -189,6 +209,7 @@ export function UsersPage() {
       >
         <Form
           layout="vertical"
+          requiredMark={false}
           initialValues={{ phoneE164: '+55' }}
           onFinish={async (v: { cpf: string; phoneE164: string }) => {
             try {
@@ -216,6 +237,6 @@ export function UsersPage() {
           </Button>
         </Form>
       </Modal>
-    </Space>
+    </div>
   );
 }

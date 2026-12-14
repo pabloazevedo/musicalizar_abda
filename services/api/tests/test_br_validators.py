@@ -1,4 +1,8 @@
+import pytest
+
 from app.core.br_validators import is_valid_brazilian_mobile_e164, is_valid_cpf
+
+pytestmark = pytest.mark.unit
 
 
 def test_cpf():

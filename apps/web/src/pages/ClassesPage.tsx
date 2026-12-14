@@ -1,6 +1,6 @@
+import { ReadOutlined } from '@ant-design/icons';
 import {
   Button,
-  Card,
   DatePicker,
   Form,
   Input,
@@ -10,12 +10,14 @@ import {
   Space,
   Table,
   Tabs,
-  Typography,
+  Tag,
   message,
 } from 'antd';
 import dayjs from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { EmptyState } from '../components/EmptyState';
+import { PageHeader } from '../components/PageHeader';
 
 type Row = Record<string, unknown>;
 
@@ -33,12 +35,18 @@ export function ClassesPage() {
   const [students, setStudents] = useState<Row[]>([]);
   const [teachers, setTeachers] = useState<Row[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
+  const [loadingGroups, setLoadingGroups] = useState(true);
 
   const loadGroups = useCallback(async () => {
-    const data = await api.listClassGroups();
-    setGroups(data);
-    if (!selectedId && data[0]) setSelectedId(String(data[0].id));
-  }, [selectedId]);
+    setLoadingGroups(true);
+    try {
+      const data = await api.listClassGroups();
+      setGroups(data);
+      setSelectedId((prev) => prev ?? (data[0] ? String(data[0].id) : null));
+    } finally {
+      setLoadingGroups(false);
+    }
+  }, []);
 
   const loadDetail = useCallback(async (id: string) => {
     const [ens, sts] = await Promise.all([api.listEnrollments(id), api.listStudents()]);
@@ -63,99 +71,132 @@ export function ClassesPage() {
   const candidates = students.filter((s) => !enrolledIds.has(String(s.id)));
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Turmas
-        </Typography.Title>
-        <Button type="primary" onClick={() => setCreateOpen(true)}>
-          Nova turma
-        </Button>
-      </Space>
-
-      <Select
-        style={{ minWidth: 320 }}
-        placeholder="Selecionar turma"
-        value={selectedId ?? undefined}
-        onChange={setSelectedId}
-        options={groups.map((g) => ({
-          value: String(g.id),
-          label: `${g.name}${g.instrumentOrSubject ? ` · ${g.instrumentOrSubject}` : ''}`,
-        }))}
+    <div>
+      <PageHeader
+        title="Turmas"
+        subtitle="Escolha a turma e cuide de matrícula, chamada e avaliação."
+        extra={
+          <Button type="primary" onClick={() => setCreateOpen(true)}>
+            Nova turma
+          </Button>
+        }
       />
 
-      {selected && (
-        <Card title={String(selected.name)}>
-          <Tabs
-            items={[
-              {
-                key: 'enroll',
-                label: 'Matrículas',
-                children: (
-                  <Space direction="vertical" style={{ width: '100%' }}>
-                    <Table
-                      rowKey={(r) => String(r.id)}
-                      dataSource={enrollments}
-                      pagination={false}
-                      columns={[
-                        {
-                          title: 'Aluno',
-                          render: (_, r) =>
-                            String((r.student as Row | undefined)?.fullName ?? r.studentId),
-                        },
-                        { title: 'Status', dataIndex: 'status' },
-                      ]}
-                    />
-                    <Space wrap>
-                      <Select
-                        style={{ minWidth: 240 }}
-                        placeholder="Matricular aluno"
-                        options={candidates.map((s) => ({
-                          value: String(s.id),
-                          label: String(s.fullName),
-                        }))}
-                        onChange={async (studentId: string) => {
-                          if (!selectedId) return;
-                          try {
-                            await api.enroll(
-                              selectedId,
-                              studentId,
-                              dayjs().format('YYYY-MM-DD'),
-                            );
-                            message.success('Matriculado');
-                            await loadDetail(selectedId);
-                          } catch (e) {
-                            message.error(e instanceof Error ? e.message : 'Erro');
-                          }
-                        }}
+      {!loadingGroups && groups.length === 0 ? (
+        <EmptyState
+          icon={<ReadOutlined />}
+          title="Nenhuma turma ainda"
+          description="Crie a primeira turma para começar matrículas e chamadas."
+          actionLabel="Nova turma"
+          onAction={() => setCreateOpen(true)}
+        />
+      ) : (
+        <>
+          <div className="abda-surface-panel" style={{ marginBottom: 16 }}>
+            <Select
+              size="large"
+              style={{ minWidth: 280, width: '100%', maxWidth: 420 }}
+              placeholder="Selecionar turma"
+              loading={loadingGroups}
+              value={selectedId ?? undefined}
+              onChange={setSelectedId}
+              options={groups.map((g) => ({
+                value: String(g.id),
+                label: `${g.name}${g.instrumentOrSubject ? ` · ${g.instrumentOrSubject}` : ''}`,
+              }))}
+            />
+          </div>
+
+          {selected && (
+            <div className="abda-surface-panel">
+              <div style={{ marginBottom: 12 }}>
+                <span className="abda-display" style={{ fontSize: 20, fontWeight: 700 }}>
+                  {String(selected.name)}
+                </span>
+                {selected.instrumentOrSubject && (
+                  <Tag style={{ marginLeft: 10 }}>{String(selected.instrumentOrSubject)}</Tag>
+                )}
+              </div>
+              <Tabs
+                items={[
+                  {
+                    key: 'enroll',
+                    label: `Matrículas (${enrollments.length})`,
+                    children: (
+                      <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                        <Table
+                          size="middle"
+                          rowKey={(r) => String(r.id)}
+                          dataSource={enrollments}
+                          pagination={false}
+                          locale={{ emptyText: 'Nenhum aluno matriculado nesta turma.' }}
+                          columns={[
+                            {
+                              title: 'Aluno',
+                              render: (_, r) =>
+                                String((r.student as Row | undefined)?.fullName ?? r.studentId),
+                            },
+                            {
+                              title: 'Status',
+                              dataIndex: 'status',
+                              render: (s: string) => (
+                                <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{s}</Tag>
+                              ),
+                            },
+                          ]}
+                        />
+                        {candidates.length > 0 && (
+                          <Select
+                            style={{ minWidth: 260 }}
+                            placeholder="Matricular aluno…"
+                            options={candidates.map((s) => ({
+                              value: String(s.id),
+                              label: String(s.fullName),
+                            }))}
+                            onChange={async (studentId: string) => {
+                              if (!selectedId) return;
+                              try {
+                                await api.enroll(
+                                  selectedId,
+                                  studentId,
+                                  dayjs().format('YYYY-MM-DD'),
+                                );
+                                message.success('Aluno matriculado');
+                                await loadDetail(selectedId);
+                              } catch (e) {
+                                message.error(e instanceof Error ? e.message : 'Erro');
+                              }
+                            }}
+                          />
+                        )}
+                      </Space>
+                    ),
+                  },
+                  {
+                    key: 'attendance',
+                    label: 'Chamada',
+                    children: (
+                      <AttendancePanel
+                        classGroupId={selectedId!}
+                        enrollments={activeEns}
                       />
-                    </Space>
-                  </Space>
-                ),
-              },
-              {
-                key: 'attendance',
-                label: 'Chamada',
-                children: (
-                  <AttendancePanel
-                    classGroupId={selectedId!}
-                    enrollments={activeEns}
-                  />
-                ),
-              },
-              {
-                key: 'assess',
-                label: 'Avaliação',
-                children: (
-                  <AssessmentPanel
-                    classGroupId={selectedId!}
-                    enrollments={activeEns}
-                  />
-                ),
-              },
-            ]}
-          />
-        </Card>
+                    ),
+                  },
+                  {
+                    key: 'assess',
+                    label: 'Avaliação',
+                    children: (
+                      <AssessmentPanel
+                        classGroupId={selectedId!}
+                        enrollments={activeEns}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          )}
+        </>
       )}
 
       <Modal
@@ -167,6 +208,7 @@ export function ClassesPage() {
       >
         <Form
           layout="vertical"
+          requiredMark={false}
           onFinish={async (v: {
             name: string;
             instrumentOrSubject?: string;
@@ -188,16 +230,17 @@ export function ClassesPage() {
             }
           }}
         >
-          <Form.Item name="name" label="Nome" rules={[{ required: true }]}>
-            <Input />
+          <Form.Item name="name" label="Nome da turma" rules={[{ required: true }]}>
+            <Input placeholder="Ex.: Violão iniciante" />
           </Form.Item>
           <Form.Item name="instrumentOrSubject" label="Instrumento / matéria">
-            <Input />
+            <Input placeholder="Ex.: Violão" />
           </Form.Item>
           {api.isStaff && (
-            <Form.Item name="teacherId" label="Professor">
+            <Form.Item name="teacherId" label="Professor responsável">
               <Select
                 allowClear
+                placeholder="Selecione"
                 options={teachers.map((t) => ({
                   value: String(t.id),
                   label: `${t.displayName} (${t.roleLabel})`,
@@ -206,11 +249,11 @@ export function ClassesPage() {
             </Form.Item>
           )}
           <Button type="primary" htmlType="submit" block>
-            Criar
+            Criar turma
           </Button>
         </Form>
       </Modal>
-    </Space>
+    </div>
   );
 }
 
@@ -232,16 +275,29 @@ function AttendancePanel({
     setStatusMap(init);
   }, [enrollments]);
 
-  return (
-    <Space direction="vertical" style={{ width: '100%' }}>
-      <DatePicker value={sessionDate} onChange={(d) => d && setSessionDate(d)} />
-      <Input.TextArea
-        rows={2}
-        placeholder="Observações da sessão"
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
+  if (!enrollments.length) {
+    return (
+      <EmptyState
+        title="Sem alunos ativos"
+        description="Matricule alunos nesta turma para registrar a chamada."
       />
+    );
+  }
+
+  return (
+    <Space direction="vertical" style={{ width: '100%' }} size="middle">
+      <Space wrap>
+        <DatePicker value={sessionDate} onChange={(d) => d && setSessionDate(d)} />
+        <Input.TextArea
+          rows={2}
+          style={{ minWidth: 260 }}
+          placeholder="Observações da aula (opcional)"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </Space>
       <Table
+        size="middle"
         rowKey={(r) => String(r.studentId)}
         dataSource={enrollments}
         pagination={false}
@@ -252,7 +308,8 @@ function AttendancePanel({
               String((r.student as Row | undefined)?.fullName ?? r.studentId),
           },
           {
-            title: 'Status',
+            title: 'Presença',
+            width: 160,
             render: (_, r) => (
               <Select
                 style={{ width: 140 }}
@@ -265,9 +322,10 @@ function AttendancePanel({
             ),
           },
           {
-            title: 'Nota',
+            title: 'Nota individual',
             render: (_, r) => (
               <Input
+                placeholder="Opcional"
                 value={noteMap[String(r.studentId)] ?? ''}
                 onChange={(e) =>
                   setNoteMap((m) => ({ ...m, [String(r.studentId)]: e.target.value }))
@@ -279,7 +337,6 @@ function AttendancePanel({
       />
       <Button
         type="primary"
-        disabled={!enrollments.length}
         onClick={async () => {
           try {
             await api.createAttendance(classGroupId, {
@@ -310,9 +367,20 @@ function AssessmentPanel({
   classGroupId: string;
   enrollments: Row[];
 }) {
+  if (!enrollments.length) {
+    return (
+      <EmptyState
+        title="Sem alunos para avaliar"
+        description="É preciso ter matrículas ativas para registrar avaliações."
+      />
+    );
+  }
+
   return (
     <Form
       layout="vertical"
+      requiredMark={false}
+      style={{ maxWidth: 480 }}
       onFinish={async (v: {
         studentId: string;
         assessedAt: dayjs.Dayjs;
@@ -329,7 +397,7 @@ function AssessmentPanel({
             rubricLabel: v.rubricLabel || null,
             comment: v.comment,
           });
-          message.success('Avaliação salva');
+          message.success('Avaliação registrada');
         } catch (e) {
           message.error(e instanceof Error ? e.message : 'Erro');
         }
@@ -349,16 +417,16 @@ function AssessmentPanel({
         initialValue={dayjs()}
         rules={[{ required: true }]}
       >
-        <DatePicker />
+        <DatePicker style={{ width: '100%' }} />
       </Form.Item>
       <Form.Item name="score" label="Nota" initialValue={8}>
-        <InputNumber min={0} max={10} step={0.5} />
+        <InputNumber min={0} max={10} step={0.5} style={{ width: '100%' }} />
       </Form.Item>
       <Form.Item name="rubricLabel" label="Rubrica">
-        <Input />
+        <Input placeholder="Ex.: Ritmo" />
       </Form.Item>
       <Form.Item name="comment" label="Comentário" rules={[{ required: true }]}>
-        <Input.TextArea rows={3} />
+        <Input.TextArea rows={3} placeholder="Como foi o progresso?" />
       </Form.Item>
       <Button type="primary" htmlType="submit">
         Salvar avaliação

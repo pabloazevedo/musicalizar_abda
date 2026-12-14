@@ -6,14 +6,38 @@ import {
   UserOutlined,
   UsergroupAddOutlined,
 } from '@ant-design/icons';
-import { Avatar, Layout, Menu, Space, Typography, theme } from 'antd';
+import { Avatar, Button, Layout, Menu, Space, Tag, Typography, theme } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api } from '../api/client';
+import { BrandMark } from '../components/BrandMark';
 import { ABDA } from '../theme/abdaTheme';
 import { APP_VERSION } from '../version';
 
-const { Header, Sider, Content, Footer } = Layout;
+const { Header, Sider, Content } = Layout;
+
+const TITLES: Record<string, { title: string; subtitle: string }> = {
+  '/turmas': {
+    title: 'Turmas',
+    subtitle: 'Organize aulas, matrículas e chamada do dia.',
+  },
+  '/alunos': {
+    title: 'Alunos',
+    subtitle: 'Cadastro e acompanhamento no seu escopo.',
+  },
+  '/professores': {
+    title: 'Professores',
+    subtitle: 'Perfis docentes e papéis no sistema.',
+  },
+  '/usuarios': {
+    title: 'Usuários',
+    subtitle: 'Coordenação, analistas e vínculo docente.',
+  },
+  '/avisos': {
+    title: 'Avisos',
+    subtitle: 'Mensagens WhatsApp para turmas e alunos.',
+  },
+};
 
 export function AppShell() {
   const { user, logout } = useAuth();
@@ -47,79 +71,136 @@ export function AppShell() {
 
   const selected =
     items.find((i) => location.pathname.startsWith(i.key))?.key ?? '/turmas';
+  const meta = TITLES[selected] ?? TITLES['/turmas'];
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
       <Sider
+        className="abda-shell-sider"
         breakpoint="lg"
-        collapsedWidth={64}
-        width={240}
+        collapsedWidth={72}
+        width={248}
         style={{ position: 'relative' }}
       >
-        <div
-          style={{
-            padding: '16px 20px',
-            color: ABDA.secondary,
-            fontWeight: 700,
-            fontSize: 16,
-          }}
-        >
-          Musicalizar - Abda
+        <div style={{ padding: '20px 18px 12px' }}>
+          <BrandMark variant="white" height={28} />
+          <div
+            className="abda-display"
+            style={{
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 15,
+              marginTop: 14,
+              lineHeight: 1.2,
+            }}
+          >
+            Musicalizar - Instituto Abda
+          </div>
+          <Typography.Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>
+            Escola de música
+          </Typography.Text>
         </div>
-        <Menu theme="dark" mode="inline" selectedKeys={[selected]} items={items} />
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[selected]}
+          items={items}
+          style={{ borderInlineEnd: 0, paddingInline: 8 }}
+        />
         <div
           style={{
             position: 'absolute',
-            bottom: 16,
+            bottom: 14,
             left: 0,
             right: 0,
             textAlign: 'center',
-            color: 'rgba(255,255,255,0.55)',
-            fontSize: 12,
+            color: 'rgba(255,255,255,0.4)',
+            fontSize: 11,
+            letterSpacing: '0.06em',
           }}
         >
           v{APP_VERSION}
         </div>
       </Sider>
-      <Layout>
+      <Layout style={{ background: 'transparent' }}>
         <Header
+          className="abda-shell-header"
           style={{
             background: token.colorBgContainer,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingInline: 24,
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            paddingInline: 28,
+            height: 68,
+            lineHeight: '68px',
           }}
         >
-          <Typography.Text type="secondary">Gestão acadêmica</Typography.Text>
-          <Space>
-            <Avatar style={{ background: ABDA.primary }}>
+          <div style={{ lineHeight: 1.25 }}>
+            <div
+              className="abda-display"
+              style={{ fontSize: 20, fontWeight: 700, color: ABDA.primary }}
+            >
+              {meta.title}
+            </div>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              {meta.subtitle}
+            </Typography.Text>
+          </div>
+          <Space size="middle">
+            <div style={{ textAlign: 'right', lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 600, color: ABDA.ink }}>{user?.displayName}</div>
+              <Space size={6} style={{ justifyContent: 'flex-end' }}>
+                <Tag
+                  style={{
+                    margin: 0,
+                    border: 'none',
+                    background: 'rgba(53,68,99,0.08)',
+                    color: ABDA.primary,
+                  }}
+                >
+                  {user?.roleLabel}
+                </Tag>
+                {user?.isTeacher && (
+                  <Tag
+                    style={{
+                      margin: 0,
+                      border: 'none',
+                      background: 'rgba(11,138,65,0.12)',
+                      color: ABDA.tertiary,
+                    }}
+                  >
+                    Docente
+                  </Tag>
+                )}
+              </Space>
+            </div>
+            <Avatar
+              size={40}
+              style={{
+                background: ABDA.primary,
+                fontWeight: 600,
+              }}
+            >
               {(user?.displayName ?? '?').slice(0, 1).toUpperCase()}
             </Avatar>
-            <div>
-              <div style={{ fontWeight: 600, lineHeight: 1.2 }}>{user?.displayName}</div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {user?.roleLabel}
-                {user?.isTeacher ? ' · perfil docente' : ''}
-              </Typography.Text>
-            </div>
-            <LogoutOutlined
-              title="Sair"
-              style={{ cursor: 'pointer', fontSize: 18 }}
+            <Button
+              type="text"
+              icon={<LogoutOutlined />}
+              aria-label="Sair"
               onClick={() => {
                 logout();
                 navigate('/login');
               }}
-            />
+            >
+              Sair
+            </Button>
           </Space>
         </Header>
-        <Content style={{ margin: 24 }}>
-          <Outlet />
+        <Content style={{ padding: '24px 28px 40px' }}>
+          <div className="abda-page" key={selected}>
+            <Outlet />
+          </div>
         </Content>
-        <Footer style={{ textAlign: 'center', color: token.colorTextSecondary }}>
-          Musicalizar - Abda · v{APP_VERSION}
-        </Footer>
       </Layout>
     </Layout>
   );

@@ -1,16 +1,25 @@
-import { Button, Form, Input, Modal, Space, Switch, Table, Typography, message } from 'antd';
+import { TeamOutlined } from '@ant-design/icons';
+import { Button, Form, Input, Modal, Switch, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { EmptyState } from '../components/EmptyState';
+import { PageHeader } from '../components/PageHeader';
 
 type Row = Record<string, unknown>;
 
 export function StudentsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const reload = async () => {
-    setRows(await api.listStudents());
+    setLoading(true);
+    try {
+      setRows(await api.listStudents());
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -18,32 +27,71 @@ export function StudentsPage() {
   }, []);
 
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Alunos
-        </Typography.Title>
-        <Button type="primary" onClick={() => setOpen(true)}>
-          Novo aluno
-        </Button>
-      </Space>
-      <Table
-        rowKey={(r) => String(r.id)}
-        dataSource={rows}
-        columns={[
-          { title: 'Nome', dataIndex: 'fullName' },
-          { title: 'CPF', dataIndex: 'cpf' },
-          { title: 'Telefone', dataIndex: 'phoneE164' },
-          {
-            title: 'WhatsApp',
-            dataIndex: 'whatsappOptIn',
-            render: (v: boolean) => (v ? 'Sim' : 'Não'),
-          },
-        ]}
+    <div>
+      <PageHeader
+        title="Alunos"
+        subtitle="Cadastre e acompanhe estudantes do seu escopo."
+        extra={
+          <Button type="primary" onClick={() => setOpen(true)}>
+            Novo aluno
+          </Button>
+        }
       />
-      <Modal title="Novo aluno" open={open} onCancel={() => setOpen(false)} footer={null} destroyOnClose>
+
+      {!loading && rows.length === 0 ? (
+        <EmptyState
+          icon={<TeamOutlined />}
+          title="Nenhum aluno cadastrado"
+          description="Inclua o primeiro aluno para matricular em turmas."
+          actionLabel="Novo aluno"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
+        <div className="abda-surface-panel">
+          <Table
+            loading={loading}
+            rowKey={(r) => String(r.id)}
+            dataSource={rows}
+            columns={[
+              {
+                title: 'Nome',
+                dataIndex: 'fullName',
+                render: (v: string) => <strong>{v}</strong>,
+              },
+              { title: 'CPF', dataIndex: 'cpf' },
+              { title: 'Telefone', dataIndex: 'phoneE164' },
+              {
+                title: 'WhatsApp',
+                dataIndex: 'whatsappOptIn',
+                render: (v: boolean) =>
+                  v ? (
+                    <Tag color="success">
+                      <span className="abda-status-dot abda-status-dot--on" />
+                      Opt-in
+                    </Tag>
+                  ) : (
+                    <Tag>
+                      <span className="abda-status-dot abda-status-dot--off" />
+                      Sem opt-in
+                    </Tag>
+                  ),
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      <Modal
+        title="Novo aluno"
+        open={open}
+        onCancel={() => setOpen(false)}
+        footer={null}
+        destroyOnClose
+        width={520}
+      >
         <Form
           layout="vertical"
+          requiredMark={false}
           initialValues={{ phoneE164: '+55', whatsappOptIn: true }}
           onFinish={async (v) => {
             try {
@@ -61,7 +109,7 @@ export function StudentsPage() {
             }
           }}
         >
-          <Form.Item name="fullName" label="Nome" rules={[{ required: true }]}>
+          <Form.Item name="fullName" label="Nome completo" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
           <Form.Item name="cpf" label="CPF" rules={[{ required: true }]}>
@@ -73,20 +121,20 @@ export function StudentsPage() {
           <Form.Item name="birthDate" label="Nascimento (AAAA-MM-DD)">
             <Input placeholder="2012-05-10" />
           </Form.Item>
-          <Form.Item name="guardianName" label="Responsável">
+          <Form.Item name="guardianName" label="Responsável (se menor)">
             <Input />
           </Form.Item>
-          <Form.Item name="guardianPhoneE164" label="Celular responsável">
+          <Form.Item name="guardianPhoneE164" label="Celular do responsável">
             <Input />
           </Form.Item>
-          <Form.Item name="whatsappOptIn" label="WhatsApp opt-in" valuePropName="checked">
+          <Form.Item name="whatsappOptIn" label="Consentimento WhatsApp" valuePropName="checked">
             <Switch />
           </Form.Item>
           <Button type="primary" htmlType="submit" block>
-            Criar
+            Salvar aluno
           </Button>
         </Form>
       </Modal>
-    </Space>
+    </div>
   );
 }

@@ -1,3 +1,14 @@
+:root {
+  --abda-primary: #354463;
+  --abda-primary-deep: #24314a;
+  --abda-secondary: #fac033;
+  --abda-tertiary: #0b8a41;
+  --abda-surface: #f3f5f9;
+  --abda-ink: #1c2433;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
 html,
 body,
 #root {
@@ -6,5 +17,101 @@ body,
 }
 
 body {
-  background: #f0f3f8;
+  font-family: var(--font-body);
+  color: var(--abda-ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(53, 68, 99, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(250, 192, 51, 0.14), transparent 50%),
+    linear-gradient(180deg, #eef2f7 0%, var(--abda-surface) 45%, #e8edf5 100%);
+  background-attachment: fixed;
+}
+
+h1,
+h2,
+h3,
+.abda-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.abda-page {
+  animation: abda-rise 0.35s ease-out both;
+}
+
+.abda-login {
+  animation: abda-fade 0.45s ease-out both;
+}
+
+.abda-login__panel {
+  animation: abda-rise 0.5s 0.08s ease-out both;
+}
+
+@keyframes abda-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes abda-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.abda-shell-sider {
+  background:
+    linear-gradient(175deg, rgba(250, 192, 51, 0.12) 0%, transparent 28%),
+    linear-gradient(180deg, #2c3a55 0%, var(--abda-primary-deep) 55%, #1a2438 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.abda-shell-header {
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(53, 68, 99, 0.08) !important;
+}
+
+.abda-surface-panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(53, 68, 99, 0.08);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 0 rgba(53, 68, 99, 0.04);
+}
+
+.abda-empty {
+  text-align: center;
+  padding: 48px 24px;
+  color: #5c6b82;
+}
+
+.abda-empty__title {
+  font-family: var(--font-display);
+  color: var(--abda-primary);
+  font-size: 1.35rem;
+  margin: 0 0 8px;
+}
+
+.abda-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+.abda-status-dot--on {
+  background: var(--abda-tertiary);
+}
+
+.abda-status-dot--off {
+  background: #9aa6b8;
 }
