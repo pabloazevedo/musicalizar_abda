@@ -20,16 +20,57 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
+  max-width: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   font-family: var(--font-body);
   color: var(--abda-ink);
+  overflow-x: hidden;
   background:
     radial-gradient(1200px 600px at 10% -10%, rgba(53, 68, 99, 0.12), transparent 55%),
     radial-gradient(900px 500px at 100% 0%, rgba(250, 192, 51, 0.14), transparent 50%),
     linear-gradient(180deg, #f3f5f7 0%, var(--abda-surface) 45%, #eef1f5 100%);
   background-attachment: fixed;
+  /* iOS notch / home indicator */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* Evita zoom automático do iOS Safari em inputs < 16px */
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-number-input,
+.ant-select-selection-search-input,
+.ant-picker-input > input,
+textarea.ant-input {
+  font-size: 16px !important;
+}
+
+.abda-shell-sider__version {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.abda-shell-drawer .ant-drawer-body {
+  overflow: auto;
+}
+
+/* Tabelas: rolagem horizontal no conteúdo, sem estourar a página */
+.abda-page .ant-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 h1,
@@ -415,5 +456,16 @@ h3,
 
   .abda-form-footer .ant-btn {
     flex: 1;
+  }
+
+  .abda-shell-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+
+  /* background-attachment: fixed é caro/instável no mobile */
+  body {
+    background-attachment: scroll;
   }
 }

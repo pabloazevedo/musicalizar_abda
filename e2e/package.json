@@ -4,8 +4,10 @@
   "version": "0.3.0",
   "scripts": {
     "test": "playwright test",
-    "test:ui-forms": "playwright test tests/forms-persist.spec.ts",
-    "test:ui-load": "playwright test tests/ui-load-forms.spec.ts --workers=4",
+    "test:ui-forms": "playwright test tests/forms-persist.spec.ts --project=chromium",
+    "test:ui-load": "playwright test tests/ui-load-forms.spec.ts --project=chromium --workers=4",
+    "test:mobile": "playwright test tests/mobile-compat.spec.ts --project=mobile-iphone --project=mobile-android",
+    "test:tablet": "playwright test tests/tablet-compat.spec.ts --project=tablet-ipad-portrait --project=tablet-ipad-landscape --project=tablet-android-portrait --project=tablet-android-landscape",
     "report": "playwright show-report"
   },
   "devDependencies": {

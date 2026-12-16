@@ -18,5 +18,72 @@ export default defineConfig({
     video: 'retain-on-failure',
     locale: 'pt-BR',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: /mobile-compat\.spec\.ts|tablet-compat\.spec\.ts/,
+    },
+    {
+      name: 'mobile-iphone',
+      use: {
+        ...devices['iPhone 13'],
+        // Layout/touch via Chromium com viewport iOS (WebKit nativo opcional)
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /mobile-compat\.spec\.ts/,
+    },
+    {
+      name: 'mobile-android',
+      use: {
+        ...devices['Pixel 7'],
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /mobile-compat\.spec\.ts/,
+    },
+    {
+      name: 'tablet-ipad-portrait',
+      use: {
+        ...devices['iPad Pro 11'],
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /tablet-compat\.spec\.ts/,
+    },
+    {
+      name: 'tablet-ipad-landscape',
+      use: {
+        ...devices['iPad Pro 11 landscape'],
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /tablet-compat\.spec\.ts/,
+    },
+    {
+      name: 'tablet-android-portrait',
+      use: {
+        ...devices['Galaxy Tab S4'],
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /tablet-compat\.spec\.ts/,
+    },
+    {
+      name: 'tablet-android-landscape',
+      use: {
+        ...devices['Galaxy Tab S4 landscape'],
+        browserName: 'chromium',
+        isMobile: true,
+        hasTouch: true,
+      },
+      testMatch: /tablet-compat\.spec\.ts/,
+    },
+  ],
 });

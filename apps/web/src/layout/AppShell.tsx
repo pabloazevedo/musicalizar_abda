@@ -2,12 +2,14 @@ import {
   BellOutlined,
   FileProtectOutlined,
   LogoutOutlined,
+  MenuOutlined,
   ReadOutlined,
   TeamOutlined,
   UserOutlined,
   UsergroupAddOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, Layout, Menu, Space, Tag, Typography, theme } from 'antd';
+import { Avatar, Button, Drawer, Grid, Layout, Menu, Space, Tag, Typography, theme } from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api } from '../api/client';
@@ -16,6 +18,7 @@ import { ABDA } from '../theme/abdaTheme';
 import { APP_VERSION } from '../version';
 
 const { Header, Sider, Content } = Layout;
+const { useBreakpoint } = Grid;
 
 const TITLES: Record<string, { title: string; subtitle: string }> = {
   '/turmas': {
@@ -57,6 +60,14 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { token } = theme.useToken();
+  const screens = useBreakpoint();
+  // undefined = ainda medindo; só trata como mobile quando lg é explicitamente false
+  const isMobile = screens.lg === false;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
 
   const items = [
     { key: '/turmas', icon: <ReadOutlined />, label: <Link to="/turmas">Turmas</Link> },
@@ -98,56 +109,71 @@ export function AppShell() {
     TITLES[selected] ??
     TITLES['/turmas'];
 
+  const navMenu = (
+    <Menu
+      theme="dark"
+      mode="inline"
+      selectedKeys={[selected]}
+      items={items}
+      style={{ borderInlineEnd: 0, paddingInline: 8 }}
+      onClick={() => setDrawerOpen(false)}
+    />
+  );
+
+  const brandBlock = (
+    <div style={{ padding: '20px 18px 12px' }}>
+      <BrandMark variant="white" height={38} />
+      <div
+        className="abda-display"
+        style={{
+          color: '#fff',
+          fontWeight: 700,
+          fontSize: 15,
+          marginTop: 14,
+          lineHeight: 1.2,
+        }}
+      >
+        Musicalizar - Instituto Abda
+      </div>
+      <Typography.Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>
+        Escola de música
+      </Typography.Text>
+    </div>
+  );
+
   return (
     <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
-      <Sider
-        className="abda-shell-sider"
-        breakpoint="lg"
-        collapsedWidth={72}
-        width={248}
-        style={{ position: 'relative' }}
-      >
-        <div style={{ padding: '20px 18px 12px' }}>
-          <BrandMark variant="white" height={38} />
-          <div
-            className="abda-display"
-            style={{
-              color: '#fff',
-              fontWeight: 700,
-              fontSize: 15,
-              marginTop: 14,
-              lineHeight: 1.2,
-            }}
-          >
-            Musicalizar - Instituto Abda
-          </div>
-          <Typography.Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>
-            Escola de música
-          </Typography.Text>
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selected]}
-          items={items}
-          style={{ borderInlineEnd: 0, paddingInline: 8 }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 0,
-            right: 0,
-            textAlign: 'center',
-            color: 'rgba(255,255,255,0.4)',
-            fontSize: 11,
-            letterSpacing: '0.06em',
-          }}
+      {!isMobile && (
+        <Sider
+          className="abda-shell-sider"
+          width={248}
+          style={{ position: 'relative' }}
         >
-          v{APP_VERSION}
+          {brandBlock}
+          {navMenu}
+          <div className="abda-shell-sider__version">v{APP_VERSION}</div>
+        </Sider>
+      )}
+
+      <Drawer
+        placement="left"
+        open={isMobile && drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        width={280}
+        styles={{
+          body: { padding: 0, background: ABDA.primaryDeep },
+          header: { display: 'none' },
+        }}
+        className="abda-shell-drawer"
+      >
+        <div className="abda-shell-sider" style={{ minHeight: '100%' }}>
+          {brandBlock}
+          {navMenu}
+          <div className="abda-shell-sider__version">v{APP_VERSION}</div>
         </div>
-      </Sider>
-      <Layout style={{ background: 'transparent' }}>
+      </Drawer>
+
+      <Layout style={{ background: 'transparent', minWidth: 0, maxWidth: '100%' }}>
         <Header
           className="abda-shell-header"
           style={{
@@ -155,52 +181,75 @@ export function AppShell() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingInline: 28,
-            height: 68,
-            lineHeight: '68px',
+            gap: 12,
+            paddingInline: isMobile ? 12 : 28,
+            height: isMobile ? 56 : 68,
+            lineHeight: isMobile ? '56px' : '68px',
+            paddingTop: 'env(safe-area-inset-top)',
           }}
         >
-          <div style={{ lineHeight: 1.25 }}>
-            <div
-              className="abda-display"
-              style={{ fontSize: 20, fontWeight: 700, color: ABDA.primary }}
-            >
-              {meta.title}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+            {isMobile && (
+              <Button
+                type="text"
+                icon={<MenuOutlined />}
+                aria-label="Abrir menu"
+                onClick={() => setDrawerOpen(true)}
+              />
+            )}
+            <div style={{ lineHeight: 1.25, minWidth: 0 }}>
+              <div
+                className="abda-display"
+                style={{
+                  fontSize: isMobile ? 17 : 20,
+                  fontWeight: 700,
+                  color: ABDA.primary,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {meta.title}
+              </div>
+              {!isMobile && (
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                  {meta.subtitle}
+                </Typography.Text>
+              )}
             </div>
-            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-              {meta.subtitle}
-            </Typography.Text>
           </div>
-          <Space size="middle">
-            <div style={{ textAlign: 'right', lineHeight: 1.25 }}>
-              <div style={{ fontWeight: 600, color: ABDA.ink }}>{user?.displayName}</div>
-              <Space size={6} style={{ justifyContent: 'flex-end' }}>
-                <Tag
-                  style={{
-                    margin: 0,
-                    border: 'none',
-                    background: 'rgba(53,68,99,0.08)',
-                    color: ABDA.primary,
-                  }}
-                >
-                  {user?.roleLabel}
-                </Tag>
-                {user?.isTeacher && (
+          <Space size={isMobile ? 'small' : 'middle'} style={{ flexShrink: 0 }}>
+            {!isMobile && (
+              <div style={{ textAlign: 'right', lineHeight: 1.25 }}>
+                <div style={{ fontWeight: 600, color: ABDA.ink }}>{user?.displayName}</div>
+                <Space size={6} style={{ justifyContent: 'flex-end' }}>
                   <Tag
                     style={{
                       margin: 0,
                       border: 'none',
-                      background: 'rgba(11,138,65,0.12)',
-                      color: ABDA.tertiary,
+                      background: 'rgba(53,68,99,0.08)',
+                      color: ABDA.primary,
                     }}
                   >
-                    Docente
+                    {user?.roleLabel}
                   </Tag>
-                )}
-              </Space>
-            </div>
+                  {user?.isTeacher && (
+                    <Tag
+                      style={{
+                        margin: 0,
+                        border: 'none',
+                        background: 'rgba(11,138,65,0.12)',
+                        color: ABDA.tertiary,
+                      }}
+                    >
+                      Docente
+                    </Tag>
+                  )}
+                </Space>
+              </div>
+            )}
             <Avatar
-              size={40}
+              size={isMobile ? 32 : 40}
               style={{
                 background: ABDA.primary,
                 fontWeight: 600,
@@ -217,13 +266,18 @@ export function AppShell() {
                 navigate('/login');
               }}
             >
-              Sair
+              {isMobile ? null : 'Sair'}
             </Button>
           </Space>
         </Header>
         <Content
           className="abda-shell-content"
-          style={{ padding: '24px clamp(20px, 3vw, 40px) 48px' }}
+          style={{
+            padding: isMobile ? '16px 12px 40px' : '24px clamp(20px, 3vw, 40px) 48px',
+            paddingBottom: 'max(40px, env(safe-area-inset-bottom))',
+            minWidth: 0,
+            overflowX: 'auto',
+          }}
         >
           <div className="abda-page" key={location.pathname}>
             <Outlet />
