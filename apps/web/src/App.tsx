@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { AppShell } from './layout/AppShell';
 import { AccountabilityPage } from './pages/AccountabilityPage';
+import { ClassCreatePage } from './pages/ClassCreatePage';
 import { ClassesPage } from './pages/ClassesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NoticesPage } from './pages/NoticesPage';
@@ -42,6 +43,7 @@ export default function App() {
       >
         <Route index element={<Navigate to="/turmas" replace />} />
         <Route path="turmas" element={<ClassesPage />} />
+        <Route path="turmas/nova" element={<ClassCreatePage />} />
         <Route path="alunos" element={<StudentsPage />} />
         <Route path="alunos/novo" element={<StudentCreatePage />} />
         <Route path="alunos/:studentId/editar" element={<StudentCreatePage />} />

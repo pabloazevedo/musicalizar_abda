@@ -100,18 +100,19 @@ export async function expectStudentPersisted(page: Page, fullName: string) {
 
 export async function createClassViaUi(page: Page, tag: string) {
   const className = `UI Turma ${tag}`;
-  await page.goto('/turmas');
-  await page.getByRole('button', { name: 'Nova turma' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goto('/turmas/nova');
+  await expect(page.getByText('Cadastro da turma')).toBeVisible();
   await page.getByLabel('Nome da turma').fill(className);
   await page.getByLabel('Instrumento / matéria').fill('Violino');
   await page.getByLabel('Horário de início').fill('10:00');
-  const createResp = page.waitForResponse(
-    (r) => r.url().includes('/class-groups') && r.request().method() === 'POST' && r.ok(),
-  );
-  await page.getByRole('button', { name: 'Criar turma' }).click();
-  await createResp;
-  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10_000 });
+  const [createResp] = await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes('/class-groups') && r.request().method() === 'POST' && r.ok(),
+    ),
+    page.getByRole('button', { name: 'Criar turma' }).click(),
+  ]);
+  expect(createResp.ok()).toBeTruthy();
+  await expect(page).toHaveURL(/\/turmas$/, { timeout: 15_000 });
   await expect(page.locator('.abda-display', { hasText: className })).toBeVisible({
     timeout: 15_000,
   });

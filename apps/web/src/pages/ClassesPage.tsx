@@ -6,7 +6,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Table,
@@ -16,6 +15,7 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
@@ -44,12 +44,12 @@ const END_REASON_OPTS = [
 ];
 
 export function ClassesPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [groups, setGroups] = useState<Row[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [enrollments, setEnrollments] = useState<Row[]>([]);
   const [students, setStudents] = useState<Row[]>([]);
-  const [teachers, setTeachers] = useState<Row[]>([]);
-  const [createOpen, setCreateOpen] = useState(false);
   const [loadingGroups, setLoadingGroups] = useState(true);
 
   const loadGroups = useCallback(async () => {
@@ -57,11 +57,15 @@ export function ClassesPage() {
     try {
       const data = await api.listClassGroups();
       setGroups(data);
-      setSelectedId((prev) => prev ?? (data[0] ? String(data[0].id) : null));
+      const fromCreate = (location.state as { selectedClassId?: string } | null)?.selectedClassId;
+      setSelectedId((prev) => {
+        if (fromCreate && data.some((g) => String(g.id) === fromCreate)) return fromCreate;
+        return prev ?? (data[0] ? String(data[0].id) : null);
+      });
     } finally {
       setLoadingGroups(false);
     }
-  }, []);
+  }, [location.state]);
 
   const loadDetail = useCallback(async (id: string) => {
     const [ens, sts] = await Promise.all([api.listEnrollments(id), api.listStudents()]);
@@ -71,9 +75,6 @@ export function ClassesPage() {
 
   useEffect(() => {
     void loadGroups().catch((e: Error) => message.error(e.message));
-    if (api.isStaff) {
-      void api.listTeachers().then(setTeachers).catch(() => undefined);
-    }
   }, [loadGroups]);
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function ClassesPage() {
         title="Turmas"
         subtitle="Escolha a turma e cuide de matrícula, chamada e avaliação."
         extra={
-          <Button type="primary" onClick={() => setCreateOpen(true)}>
+          <Button type="primary" onClick={() => navigate('/turmas/nova')}>
             Nova turma
           </Button>
         }
@@ -103,7 +104,7 @@ export function ClassesPage() {
           title="Nenhuma turma ainda"
           description="Crie a primeira turma para começar matrículas e chamadas."
           actionLabel="Nova turma"
-          onAction={() => setCreateOpen(true)}
+          onAction={() => navigate('/turmas/nova')}
         />
       ) : (
         <>
@@ -264,76 +265,6 @@ export function ClassesPage() {
           )}
         </>
       )}
-
-      <Modal
-        title="Nova turma"
-        open={createOpen}
-        onCancel={() => setCreateOpen(false)}
-        footer={null}
-        destroyOnClose
-      >
-        <Form
-          layout="vertical"
-          requiredMark={false}
-          initialValues={{ durationMinutes: 60 }}
-          onFinish={async (v: {
-            name: string;
-            instrumentOrSubject?: string;
-            teacherId?: string;
-            durationMinutes?: number;
-            startsAtLocal?: string;
-          }) => {
-            try {
-              const payload: Row = {
-                name: v.name,
-                instrumentOrSubject: v.instrumentOrSubject || null,
-                durationMinutes: v.durationMinutes ?? 60,
-                startsAtLocal: v.startsAtLocal || null,
-              };
-              if (v.teacherId) payload.teacherId = v.teacherId;
-              const created = await api.createClassGroup(payload);
-              message.success('Turma criada');
-              setCreateOpen(false);
-              await loadGroups();
-              setSelectedId(String(created.id));
-            } catch (e) {
-              message.error(e instanceof Error ? e.message : 'Erro');
-            }
-          }}
-        >
-          <Form.Item name="name" label="Nome da turma" rules={[{ required: true }]}>
-            <Input placeholder="Ex.: Violão iniciante" />
-          </Form.Item>
-          <Form.Item name="instrumentOrSubject" label="Instrumento / matéria">
-            <Input placeholder="Ex.: Violão" />
-          </Form.Item>
-          <Form.Item name="startsAtLocal" label="Horário de início">
-            <Input placeholder="Ex.: 14:00" />
-          </Form.Item>
-          <Form.Item
-            name="durationMinutes"
-            label="Duração (minutos)"
-            rules={[{ required: true }]}
-          >
-            <InputNumber min={15} max={480} style={{ width: '100%' }} />
-          </Form.Item>
-          {api.isStaff && (
-            <Form.Item name="teacherId" label="Professor responsável">
-              <Select
-                allowClear
-                placeholder="Selecione"
-                options={teachers.map((t) => ({
-                  value: String(t.id),
-                  label: `${t.displayName} (${t.roleLabel})`,
-                }))}
-              />
-            </Form.Item>
-          )}
-          <Button type="primary" htmlType="submit" block>
-            Criar turma
-          </Button>
-        </Form>
-      </Modal>
     </div>
   );
 }

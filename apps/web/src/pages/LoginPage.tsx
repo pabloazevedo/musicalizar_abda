@@ -50,7 +50,7 @@ export function LoginPage() {
           }}
         />
         <div style={{ position: 'relative', zIndex: 1 }}>
-          <BrandMark variant="white" height={59} />
+          <BrandMark variant="white" height={89} />
         </div>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: 480 }}>
           <ProductWordmark light />

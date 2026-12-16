@@ -5,7 +5,7 @@ type Props = {
   height?: number;
 };
 
-export function BrandMark({ variant = 'navy', height = 49 }: Props) {
+export function BrandMark({ variant = 'navy', height = 74 }: Props) {
   const src =
     variant === 'white' ? '/branding/abda_logo_white.png' : '/branding/abda_logo.png';
   return (

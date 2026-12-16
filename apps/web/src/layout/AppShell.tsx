@@ -25,6 +25,10 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Turmas',
     subtitle: 'Organize aulas, matrículas e chamada do dia.',
   },
+  '/turmas/nova': {
+    title: 'Nova turma',
+    subtitle: 'Cadastre nome, horário e professor responsável.',
+  },
   '/alunos': {
     title: 'Alunos',
     subtitle: 'Cadastro e acompanhamento no seu escopo.',
@@ -122,7 +126,7 @@ export function AppShell() {
 
   const brandBlock = (
     <div style={{ padding: '20px 18px 12px' }}>
-      <BrandMark variant="white" height={38} />
+      <BrandMark variant="white" height={57} />
       <div
         className="abda-display"
         style={{
