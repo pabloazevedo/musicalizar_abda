@@ -92,6 +92,8 @@ ONDA1_COLUMN_DDL = [
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS duration_minutes INTEGER',
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS content TEXT',
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ',
+    'ALTER TABLE assessments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()',
+    'UPDATE assessments SET updated_at = created_at WHERE updated_at IS NULL',
 ]
 
 VALID_CPFS = [

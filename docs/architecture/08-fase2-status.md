@@ -10,3 +10,8 @@
 - API: students/enrollments/attendance
 - WhatsApp gateway fake/cloud
 - RLS Postgres: adiado de propósito
+
+## UX atual (pós React)
+
+Detalhamento da onda **Chamada / Matrículas / Avaliação / Alunos (LGPD)**:  
+[`12-ux-onda-chamada-matricula-avaliacao-alunos.md`](12-ux-onda-chamada-matricula-avaliacao-alunos.md).

@@ -50,6 +50,9 @@ docker compose -f docker/docker-compose.yml exec api pytest -q
 ## Specs
 
 - Stack: [`docs/architecture/01-stack-e-decisoes.md`](docs/architecture/01-stack-e-decisoes.md)
-- Isolamento: [`docs/architecture/02-modelo-dados-isolamento.md`](docs/architecture/02-modelo-dados-isolamento.md)
+- Isolamento / MER: [`docs/architecture/02-modelo-dados-isolamento.md`](docs/architecture/02-modelo-dados-isolamento.md)
 - Contratos: [`docs/architecture/03-contratos-e-fluxos.md`](docs/architecture/03-contratos-e-fluxos.md)
+- Arquitetura visual: [`docs/architecture/11-arquitetura-visual.md`](docs/architecture/11-arquitetura-visual.md)
+- Deploy AWS: [`docs/architecture/10-aws-deploy.md`](docs/architecture/10-aws-deploy.md)
+- UX turmas/alunos: [`docs/architecture/12-ux-onda-chamada-matricula-avaliacao-alunos.md`](docs/architecture/12-ux-onda-chamada-matricula-avaliacao-alunos.md)
 - Versionamento: [`docs/architecture/09-versionamento.md`](docs/architecture/09-versionamento.md)

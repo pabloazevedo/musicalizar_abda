@@ -323,6 +323,7 @@ class CreateClassGroupIn(BaseModel):
     weekday: int | None = None
     startsAtLocal: str | None = None
     durationMinutes: int | None = Field(default=None, ge=15, le=480)
+    maxStudents: int | None = Field(default=None, ge=1, le=500)
     teacherId: UUID | None = None
 
 
@@ -332,6 +333,7 @@ class UpdateClassGroupIn(BaseModel):
     weekday: int | None = None
     startsAtLocal: str | None = None
     durationMinutes: int | None = Field(default=None, ge=15, le=480)
+    maxStudents: int | None = Field(default=None, ge=1, le=500)
     isActive: bool | None = None
     teacherId: UUID | None = None
 
@@ -368,9 +370,31 @@ class CreateAssessmentIn(BaseModel):
     studentId: UUID
     classGroupId: UUID | None = None
     assessedAt: date
-    score: Decimal | None = None
+    score: Decimal | None = Field(default=None, ge=0, le=10)
     rubricLabel: str | None = None
     comment: str = Field(min_length=1)
+    teacherId: UUID | None = None
+
+
+class UpdateAssessmentIn(BaseModel):
+    assessedAt: date | None = None
+    score: Decimal | None = Field(default=None, ge=0, le=10)
+    rubricLabel: str | None = None
+    comment: str | None = Field(default=None, min_length=1)
+    clearScore: bool = False
+
+
+class BatchAssessmentItemIn(BaseModel):
+    studentId: UUID
+    score: Decimal | None = Field(default=None, ge=0, le=10)
+    comment: str = Field(min_length=1)
+
+
+class CreateAssessmentsBatchIn(BaseModel):
+    classGroupId: UUID
+    assessedAt: date
+    rubricLabel: str | None = None
+    items: list[BatchAssessmentItemIn] = Field(min_length=1)
     teacherId: UUID | None = None
 
 

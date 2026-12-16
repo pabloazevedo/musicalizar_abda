@@ -8,17 +8,130 @@ A garantia é **em camadas** (banco + aplicação). Nenhuma camada sozinha basta
 
 ## Entidades (ER lógico)
 
-```
-User ──< TeacherProfile
-User ──< StaffProfile (gestão/coordenação)
+Papel (`User.role`) e perfil docente (`Teacher`, 1:1 com `User`) são ortogonais — não há tabela `StaffProfile` separada.
 
-Teacher ──< ClassGroup ──< Enrollment >── Student
-ClassGroup ──< AttendanceSession ──< AttendanceRecord >── Student
-Enrollment / Student+Teacher ──< Assessment
-Student ── telefone E.164, consentimento WhatsApp, responsável opcional
-User/Staff/Teacher ──< Notice ──< MessageJob ── logs de envio
-AuditLog (append-only)
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#354463','primaryTextColor':'#fff','primaryBorderColor':'#2a3750','lineColor':'#727C92','secondaryColor':'#0B8A41','tertiaryColor':'#FAC033'}}}%%
+erDiagram
+  USER ||--o| TEACHER : "perfil docente 1:1"
+  USER ||--o{ STUDENT : "created_by"
+  USER ||--o{ NOTICE : "cria"
+  USER ||--o{ AUDIT_LOG : "actor"
+  USER ||--o{ CALENDAR_BREAK : "cria"
+  USER ||--o{ STUDENT_DOCUMENT : "uploaded_by"
+  USER ||--o{ ATTENDANCE_SESSION : "created_by"
+
+  TEACHER ||--o{ CLASS_GROUP : "dono"
+  TEACHER ||--o{ ASSESSMENT : "avalia"
+
+  STUDENT ||--o{ ENROLLMENT : "matriculado"
+  STUDENT ||--o{ ATTENDANCE_RECORD : "presenca"
+  STUDENT ||--o{ ASSESSMENT : "avaliado"
+  STUDENT ||--o{ STUDENT_DOCUMENT : "anexos"
+
+  CLASS_GROUP ||--o{ ENROLLMENT : "turma"
+  CLASS_GROUP ||--o{ ATTENDANCE_SESSION : "sessoes"
+  CLASS_GROUP ||--o{ ASSESSMENT : "contexto"
+  CLASS_GROUP ||--o{ NOTICE : "segmento"
+  CLASS_GROUP ||--o{ CALENDAR_BREAK : "pausa"
+
+  ATTENDANCE_SESSION ||--o{ ATTENDANCE_RECORD : "registros"
+  NOTICE ||--o{ MESSAGE_JOB : "envios"
+
+  USER {
+    uuid id PK
+    citext email UK
+    enum role
+    bool is_active
+  }
+  TEACHER {
+    uuid id PK_FK
+    text cpf UK
+    text phone_e164
+  }
+  STUDENT {
+    uuid id PK
+    text full_name
+    text cpf UK
+    bool whatsapp_opt_in
+    bool lgpd_consent
+  }
+  CLASS_GROUP {
+    uuid id PK
+    text name
+    uuid teacher_id FK
+    bool is_active
+  }
+  ENROLLMENT {
+    uuid id PK
+    uuid class_group_id FK
+    uuid student_id FK
+    enum status
+  }
+  ATTENDANCE_SESSION {
+    uuid id PK
+    uuid class_group_id FK
+    date session_date
+    enum status
+  }
+  ATTENDANCE_RECORD {
+    uuid id PK
+    uuid session_id FK
+    uuid student_id FK
+    enum status
+  }
+  ASSESSMENT {
+    uuid id PK
+    uuid student_id FK
+    uuid teacher_id FK
+    uuid class_group_id FK
+    numeric score
+  }
+  NOTICE {
+    uuid id PK
+    uuid created_by_user_id FK
+    enum segment
+  }
+  MESSAGE_JOB {
+    uuid id PK
+    uuid notice_id FK
+    enum status
+    text to_phone_e164
+  }
+  STUDENT_DOCUMENT {
+    uuid id PK
+    uuid student_id FK
+    enum kind
+    text storage_path
+  }
+  CALENDAR_BREAK {
+    uuid id PK
+    enum kind
+    date start_date
+    date end_date
+    uuid class_group_id FK
+  }
+  AUDIT_LOG {
+    uuid id PK
+    uuid actor_user_id FK
+    text action
+    jsonb meta
+  }
 ```
+
+### Legenda de cores (grupos conceituais)
+
+| Cor | Grupo | Entidades |
+|-----|--------|------------|
+| Azul | Identidade / RBAC | `User`, `Teacher` |
+| Verde | Acadêmico core | `Student`, `ClassGroup`, `Enrollment` |
+| Âmbar | Frequência | `AttendanceSession`, `AttendanceRecord` |
+| Roxo | Avaliação | `Assessment` |
+| Ciano | Comunicação | `Notice`, `MessageJob` |
+| Rosa | Documentos / calendário | `StudentDocument`, `CalendarBreak` |
+| Cinza | Auditoria | `AuditLog` |
+
+> O renderer Mermaid de `erDiagram` não aplica `classDef` de forma confiável em todos os viewers; use a legenda acima. Em diagramas de fluxo (ver `11-arquitetura-visual.md`) as cores entram via `style` / `classDef`.
 
 ## Tabelas (v1)
 
@@ -145,10 +258,36 @@ AuditLog (append-only)
 
 **Índice:** `(status, next_attempt_at)` para o worker.
 
+### `student_documents`
+| Coluna | Tipo | Notas |
+|--------|------|-------|
+| id | uuid PK | |
+| student_id | uuid FK | |
+| kind | enum `REGISTRATION_FORM` \| `SOCIAL_RECORD` | ficha / prontuário |
+| original_filename | text | |
+| content_type | text | |
+| storage_path | text | local ou chave S3 |
+| size_bytes | int | |
+| uploaded_by_user_id | uuid FK users | |
+| created_at / updated_at | timestamptz | |
+| UNIQUE(student_id, kind) | | um arquivo por tipo |
+
+### `calendar_breaks`
+| Coluna | Tipo | Notas |
+|--------|------|-------|
+| id | uuid PK | |
+| kind | enum `SERVICE_PAUSE` \| `ACTIVITY_SUSPENSION` \| `OTHER` | pausa de serviço (não recesso geral) |
+| name | text | |
+| start_date / end_date | date | |
+| class_group_id | uuid FK null | se nulo, aplica a todos (uso excepcional) |
+| notes | text null | |
+| created_by_user_id | uuid FK | |
+| created_at / updated_at | timestamptz | |
+
 ### `audit_logs`
 | Coluna | Tipo | Notas |
 |--------|------|-------|
-| id | bigserial / uuid | append-only |
+| id | uuid PK | append-only |
 | actor_user_id | uuid | |
 | action | text | ex. `student.update` |
 | entity_type | text | |

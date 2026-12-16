@@ -78,6 +78,7 @@ STUDENT_COLUMN_DDL = [
 
 ONDA1_COLUMN_DDL = [
     'ALTER TABLE class_groups ADD COLUMN IF NOT EXISTS duration_minutes INTEGER',
+    'ALTER TABLE class_groups ADD COLUMN IF NOT EXISTS max_students INTEGER',
     'ALTER TABLE class_groups ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ',
     'ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS end_reason "EnrollmentEndReason"',
     'ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS end_reason_notes TEXT',
@@ -88,6 +89,8 @@ ONDA1_COLUMN_DDL = [
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS duration_minutes INTEGER',
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS content TEXT',
     'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ',
+    'ALTER TABLE assessments ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()',
+    'UPDATE assessments SET updated_at = created_at WHERE updated_at IS NULL',
 ]
 
 # Troca CASCADE → RESTRICT para preservar evidência de prestação de contas

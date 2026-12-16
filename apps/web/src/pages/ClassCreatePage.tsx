@@ -56,6 +56,7 @@ export function ClassCreatePage() {
           instrumentOrSubject?: string;
           teacherId?: string;
           durationMinutes?: number;
+          maxStudents?: number | null;
           startsAtLocal?: string;
         }) => {
           setSaving(true);
@@ -65,6 +66,7 @@ export function ClassCreatePage() {
               instrumentOrSubject: v.instrumentOrSubject?.trim() || null,
               durationMinutes: v.durationMinutes ?? 60,
               startsAtLocal: v.startsAtLocal?.trim() || null,
+              maxStudents: v.maxStudents ?? null,
             };
             if (v.teacherId) payload.teacherId = v.teacherId;
             const created = await api.createClassGroup(payload);
@@ -104,6 +106,15 @@ export function ClassCreatePage() {
               rules={[{ required: true, message: 'Informe a duração' }]}
             >
               <InputNumber size="large" min={15} max={480} style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={12}>
+            <Form.Item
+              name="maxStudents"
+              label="Vagas (máx. alunos ativos)"
+              extra="Opcional. Avisa ao matricular além do limite."
+            >
+              <InputNumber size="large" min={1} max={500} style={{ width: '100%' }} placeholder="Ex.: 15" />
             </Form.Item>
           </Col>
           {api.isStaff ? (
