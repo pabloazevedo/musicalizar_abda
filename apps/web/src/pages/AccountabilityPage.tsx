@@ -57,12 +57,12 @@ export function AccountabilityPage() {
       <div>
         <PageHeader
           title="Prestação de contas"
-          subtitle="Listas de presença, frequência, público atendido e diário de classe."
+          subtitle="PDF e CSV gerados a partir das chamadas salvas em Turmas."
         />
         <EmptyState
           icon={<FileProtectOutlined />}
           title="Sem turmas para relatar"
-          description="Crie turmas e registre chamadas para gerar os artefatos."
+          description="Crie turmas e registre a chamada do dia para gerar os artefatos."
         />
       </div>
     );
@@ -72,7 +72,7 @@ export function AccountabilityPage() {
     <div>
       <PageHeader
         title="Prestação de contas"
-        subtitle="Emita evidências contínuas de alunos, aulas e frequência (calendário Osasco/SP)."
+        subtitle="Artefatos mensais a partir das chamadas do dia (calendário Osasco/SP)."
       />
       <div className="abda-surface-panel">
         <Tabs
@@ -136,7 +136,8 @@ function AttendanceSheetForm({
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="O PDF marca feriados (BR/SP/Osasco) e pausas deste serviço no mês."
+        message="Gera o PDF mensal a partir das chamadas salvas em Turmas → Chamada."
+        description="Marca feriados (BR/SP/Osasco) e pausas deste serviço. Legenda: P presente · F falta · A atraso · J justificada."
       />
       <Form.Item name="classGroupId" label="Turma" rules={[{ required: true }]}>
         <Select options={groupOptions} />
@@ -145,7 +146,7 @@ function AttendanceSheetForm({
         <DatePicker picker="month" style={{ width: '100%' }} />
       </Form.Item>
       <Button type="primary" htmlType="submit">
-        Baixar PDF
+        Baixar lista de presença (PDF)
       </Button>
     </Form>
   );

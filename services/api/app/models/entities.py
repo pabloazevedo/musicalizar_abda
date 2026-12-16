@@ -198,6 +198,7 @@ class ClassGroup(Base):
     weekday: Mapped[int | None] = mapped_column(Integer)
     starts_at_local: Mapped[str | None] = mapped_column(String)
     duration_minutes: Mapped[int | None] = mapped_column(Integer)
+    max_students: Mapped[int | None] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
@@ -316,6 +317,7 @@ class Assessment(Base):
     __table_args__ = (
         Index("ix_assessments_teacher_date", "teacher_id", "assessed_at"),
         Index("ix_assessments_student", "student_id"),
+        Index("ix_assessments_class", "class_group_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
@@ -335,6 +337,12 @@ class Assessment(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    student: Mapped["Student"] = relationship()
+    class_group: Mapped["ClassGroup | None"] = relationship()
 
 
 class Notice(Base):

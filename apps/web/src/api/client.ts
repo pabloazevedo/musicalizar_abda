@@ -277,8 +277,24 @@ export class ApiClient {
     );
   }
 
+  listAssessments(params?: { studentId?: string; classGroupId?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.studentId) qs.set('studentId', params.studentId);
+    if (params?.classGroupId) qs.set('classGroupId', params.classGroupId);
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return this.request<{ data: Json[] }>('GET', `/assessments${suffix}`).then((r) => r.data);
+  }
+
   createAssessment(payload: Json) {
     return this.request<{ data: Json }>('POST', '/assessments', payload).then((r) => r.data);
+  }
+
+  createAssessmentsBatch(payload: Json) {
+    return this.request<{ data: Json[] }>('POST', '/assessments/batch', payload).then((r) => r.data);
+  }
+
+  updateAssessment(id: string, payload: Json) {
+    return this.request<{ data: Json }>('PATCH', `/assessments/${id}`, payload).then((r) => r.data);
   }
 
   createNotice(payload: Json) {

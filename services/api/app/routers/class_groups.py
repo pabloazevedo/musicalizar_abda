@@ -78,6 +78,7 @@ def create_class_group(
         weekday=dto.weekday,
         starts_at_local=dto.startsAtLocal,
         duration_minutes=dto.durationMinutes,
+        max_students=dto.maxStudents,
         teacher_id=teacher_id,  # type: ignore[arg-type]
         created_by_user_id=UUID(user.user_id),
     )
@@ -129,6 +130,8 @@ def update_class_group(
         cg.starts_at_local = dto.startsAtLocal
     if dto.durationMinutes is not None:
         cg.duration_minutes = dto.durationMinutes
+    if dto.maxStudents is not None:
+        cg.max_students = dto.maxStudents
     if dto.isActive is not None:
         cg.is_active = dto.isActive
         if not dto.isActive and cg.archived_at is None:
@@ -205,7 +208,10 @@ def enroll(
         )
     )
     if existing:
-        raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "Already enrolled"})
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "CONFLICT", "message": "Aluno já possui matrícula ativa nesta turma"},
+        )
 
     e = Enrollment(
         class_group_id=class_group_id,
@@ -257,11 +263,16 @@ def update_enrollment(
                 },
             )
     e.status = dto.status
-    e.ended_at = dto.endedAt
-    if dto.endReason is not None:
-        e.end_reason = EnrollmentEndReason(dto.endReason.value)
-    if dto.endReasonNotes is not None:
-        e.end_reason_notes = dto.endReasonNotes.strip() or None
+    if dto.status in (EnrollmentStatus.ACTIVE, EnrollmentStatus.PAUSED):
+        e.ended_at = None
+        e.end_reason = None
+        e.end_reason_notes = None
+    else:
+        e.ended_at = dto.endedAt
+        if dto.endReason is not None:
+            e.end_reason = EnrollmentEndReason(dto.endReason.value)
+        if dto.endReasonNotes is not None:
+            e.end_reason_notes = dto.endReasonNotes.strip() or None
     write_audit(
         db,
         actor_user_id=user.user_id,

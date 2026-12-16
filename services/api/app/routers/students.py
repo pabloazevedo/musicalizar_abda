@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.access import assert_student_access
 from app.core.deps import get_current_user
@@ -109,13 +109,20 @@ def create_student(
     return {"data": student_public(student)}
 
 
+_STUDENT_LIST_LOAD = (
+    selectinload(Student.enrollments).joinedload(Enrollment.class_group),
+)
+
+
 @router.get("")
 def list_students(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[AuthUser, Depends(get_current_user)],
 ):
     if is_staff(user):
-        rows = db.scalars(select(Student).order_by(Student.full_name)).all()
+        rows = db.scalars(
+            select(Student).options(*_STUDENT_LIST_LOAD).order_by(Student.full_name)
+        ).all()
     else:
         rows = db.scalars(
             select(Student)
@@ -128,9 +135,10 @@ def list_students(
                     ),
                 )
             )
+            .options(*_STUDENT_LIST_LOAD)
             .order_by(Student.full_name)
         ).all()
-    data = [student_public(s) for s in rows]
+    data = [student_public(s, for_list=True) for s in rows]
     return {"data": data, "meta": {"page": 1, "pageSize": len(data), "total": len(data)}}
 
 
@@ -144,7 +152,10 @@ def get_student(
     student = db.scalar(
         select(Student)
         .where(Student.id == student_id)
-        .options(joinedload(Student.documents))
+        .options(
+            joinedload(Student.documents),
+            selectinload(Student.enrollments).joinedload(Enrollment.class_group),
+        )
     )
     return {"data": student_public(student)}  # type: ignore[arg-type]
 

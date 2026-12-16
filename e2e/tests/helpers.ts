@@ -78,7 +78,7 @@ export async function createAdultStudentViaUi(page: Page, tag: string) {
     page.getByRole('button', { name: 'Salvar ficha e autorizar estudo' }).click(),
   ]);
   expect(saveResp.ok(), `POST /students -> ${saveResp.status()}`).toBeTruthy();
-  await expect(page).toHaveURL(/\/alunos$/, { timeout: 25_000 });
+  await expect(page).toHaveURL(/\/alunos(\?.*)?$/, { timeout: 25_000 });
   await expectStudentPersisted(page, name);
 
   return { name, cpf };

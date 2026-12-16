@@ -1,8 +1,12 @@
 import {
   ArrowLeftOutlined,
   CheckCircleFilled,
+  EyeInvisibleOutlined,
+  EyeOutlined,
   FileProtectOutlined,
   InboxOutlined,
+  LockOutlined,
+  ReadOutlined,
   SafetyCertificateOutlined,
   UserOutlined,
 } from '@ant-design/icons';
@@ -28,6 +32,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import { StudentAssessmentsBlock } from '../components/StudentAssessmentsBlock';
+import { StudentEnrollModal } from '../components/StudentEnrollModal';
 import { ABDA } from '../theme/abdaTheme';
 
 type ExistingDoc = {
@@ -114,6 +120,10 @@ export function StudentCreatePage() {
   const [editInitialValues, setEditInitialValues] = useState<Record<string, unknown> | null>(
     null,
   );
+  const [studyAuthorized, setStudyAuthorized] = useState(false);
+  const [enrollOpen, setEnrollOpen] = useState(false);
+  /** Em edição, CPF/RG/telefones/endereço ficam ocultos até revelar (LGPD / shoulder surfing). */
+  const [showSensitive, setShowSensitive] = useState(!isEdit);
   const skipAutoSignerRef = useRef(isEdit);
 
   const birthDate = Form.useWatch('birthDate', form) as Dayjs | null | undefined;
@@ -138,6 +148,7 @@ export function StudentCreatePage() {
         const s = await api.getStudent(studentId);
         if (cancelled) return;
         skipAutoSignerRef.current = true;
+        setStudyAuthorized(Boolean(s.studyAuthorized));
         setEditInitialValues({
           fullName: s.fullName,
           birthDate: s.birthDate ? dayjs(String(s.birthDate)) : null,
@@ -248,10 +259,37 @@ export function StudentCreatePage() {
               : 'Preencha os dados, anexe os documentos assinados e confirme a autorização.'}
           </p>
         </div>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/alunos')}>
-          Voltar à lista
-        </Button>
+        <Space wrap>
+          {isEdit ? (
+            <Button
+              icon={showSensitive ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+              onClick={() => setShowSensitive((v) => !v)}
+            >
+              {showSensitive ? 'Ocultar dados sensíveis' : 'Revelar dados sensíveis'}
+            </Button>
+          ) : null}
+          {isEdit ? (
+            <Button icon={<ReadOutlined />} type="primary" ghost onClick={() => setEnrollOpen(true)}>
+              Matricular em turma
+            </Button>
+          ) : null}
+          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/alunos')}>
+            Voltar à lista
+          </Button>
+        </Space>
       </div>
+
+      {isEdit && !showSensitive ? (
+        <Alert
+          type="warning"
+          showIcon
+          icon={<LockOutlined />}
+          className="abda-form-alert"
+          style={{ marginBottom: 16 }}
+          message="CPF, RG, telefones e endereço estão ocultos"
+          description="Dados pessoais sensíveis não aparecem na tela por padrão. Use “Revelar dados sensíveis” só se precisar conferir ou alterar."
+        />
+      ) : null}
 
       <div className="abda-student-create__intro">
         <div className="abda-student-create__intro-icon" aria-hidden>
@@ -349,7 +387,11 @@ export function StudentCreatePage() {
                   ? 'Aluno cadastrado e documentos assinados salvos'
                   : 'Aluno cadastrado com autorização de estudo',
             );
-            navigate('/alunos');
+            const qs = new URLSearchParams({
+              highlight: id,
+              q: String(v.fullName ?? '').trim(),
+            });
+            navigate(`/alunos?${qs}`);
           } catch (e) {
             message.error(e instanceof Error ? e.message : 'Erro');
           } finally {
@@ -404,25 +446,54 @@ export function StudentCreatePage() {
                 </div>
               </Form.Item>
             </Col>
-            <Col xs={24} sm={8}>
-              <Form.Item
-                name="cpf"
-                label="CPF"
-                rules={[{ required: true, message: 'Informe o CPF' }]}
-              >
-                <Input size="large" placeholder="000.000.000-00" inputMode="numeric" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Form.Item name="rg" label="RG" extra="Opcional">
-                <Input size="large" placeholder="Documento de identidade" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Form.Item name="email" label="E-mail" extra="Opcional">
-                <Input size="large" type="email" placeholder="aluno@email.com" />
-              </Form.Item>
-            </Col>
+            {showSensitive ? (
+              <>
+                <Col xs={24} sm={8}>
+                  <Form.Item
+                    name="cpf"
+                    label="CPF"
+                    rules={[{ required: true, message: 'Informe o CPF' }]}
+                  >
+                    {isEdit ? (
+                      <Input.Password
+                        size="large"
+                        placeholder="000.000.000-00"
+                        inputMode="numeric"
+                        visibilityToggle
+                        autoComplete="off"
+                      />
+                    ) : (
+                      <Input size="large" placeholder="000.000.000-00" inputMode="numeric" autoComplete="off" />
+                    )}
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <Form.Item name="rg" label="RG" extra="Opcional">
+                    {isEdit ? (
+                      <Input.Password
+                        size="large"
+                        placeholder="Documento de identidade"
+                        visibilityToggle
+                        autoComplete="off"
+                      />
+                    ) : (
+                      <Input size="large" placeholder="Documento de identidade" autoComplete="off" />
+                    )}
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <Form.Item name="email" label="E-mail" extra="Opcional">
+                    <Input size="large" type="email" placeholder="aluno@email.com" autoComplete="off" />
+                  </Form.Item>
+                </Col>
+              </>
+            ) : (
+              <Col span={24}>
+                <Typography.Text type="secondary">
+                  CPF, RG e e-mail ocultos nesta visualização.
+                </Typography.Text>
+              </Col>
+            )}
           </Row>
           {isMinor ? (
             <Alert
@@ -473,29 +544,63 @@ export function StudentCreatePage() {
                 />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={8}>
-              <Form.Item name="guardianRg" label="RG">
-                <Input size="large" placeholder="Opcional" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={8}>
-              <Form.Item
-                name="guardianCpf"
-                label="CPF"
-                rules={isMinor ? [{ required: true, message: 'CPF do responsável' }] : []}
-              >
-                <Input size="large" placeholder="000.000.000-00" inputMode="numeric" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={8}>
-              <Form.Item
-                name="guardianPhoneE164"
-                label="Telefone"
-                rules={isMinor ? [{ required: true, message: 'Telefone do responsável' }] : []}
-              >
-                <Input size="large" placeholder="+55119…" inputMode="tel" />
-              </Form.Item>
-            </Col>
+            {showSensitive ? (
+              <>
+                <Col xs={24} sm={8}>
+                  <Form.Item name="guardianRg" label="RG">
+                    {isEdit ? (
+                      <Input.Password size="large" placeholder="Opcional" visibilityToggle autoComplete="off" />
+                    ) : (
+                      <Input size="large" placeholder="Opcional" autoComplete="off" />
+                    )}
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <Form.Item
+                    name="guardianCpf"
+                    label="CPF"
+                    rules={isMinor ? [{ required: true, message: 'CPF do responsável' }] : []}
+                  >
+                    {isEdit ? (
+                      <Input.Password
+                        size="large"
+                        placeholder="000.000.000-00"
+                        inputMode="numeric"
+                        visibilityToggle
+                        autoComplete="off"
+                      />
+                    ) : (
+                      <Input size="large" placeholder="000.000.000-00" inputMode="numeric" autoComplete="off" />
+                    )}
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <Form.Item
+                    name="guardianPhoneE164"
+                    label="Telefone"
+                    rules={isMinor ? [{ required: true, message: 'Telefone do responsável' }] : []}
+                  >
+                    {isEdit ? (
+                      <Input.Password
+                        size="large"
+                        placeholder="+55119…"
+                        inputMode="tel"
+                        visibilityToggle
+                        autoComplete="off"
+                      />
+                    ) : (
+                      <Input size="large" placeholder="+55119…" inputMode="tel" autoComplete="off" />
+                    )}
+                  </Form.Item>
+                </Col>
+              </>
+            ) : (
+              <Col span={24}>
+                <Typography.Text type="secondary">
+                  CPF, RG e telefone do responsável ocultos nesta visualização.
+                </Typography.Text>
+              </Col>
+            )}
           </Row>
         </section>
 
@@ -505,40 +610,41 @@ export function StudentCreatePage() {
             title="Endereço e contato"
             hint="Usado para comunicação e localização do aluno."
           />
+          {showSensitive ? (
           <Row gutter={[20, 0]}>
             <Col xs={24} md={14}>
               <Form.Item name="addressStreet" label="Logradouro">
-                <Input size="large" placeholder="Rua, avenida…" />
+                <Input size="large" placeholder="Rua, avenida…" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={12} md={4}>
               <Form.Item name="addressNumber" label="Número">
-                <Input size="large" />
+                <Input size="large" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={12} md={6}>
               <Form.Item name="cep" label="CEP">
-                <Input size="large" placeholder="00000-000" inputMode="numeric" />
+                <Input size="large" placeholder="00000-000" inputMode="numeric" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="addressComplement" label="Complemento">
-                <Input size="large" placeholder="Apto, bloco…" />
+                <Input size="large" placeholder="Apto, bloco…" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="addressNeighborhood" label="Bairro">
-                <Input size="large" />
+                <Input size="large" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="addressCity" label="Cidade">
-                <Input size="large" />
+                <Input size="large" autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={12} md={4}>
               <Form.Item name="addressUf" label="UF">
-                <Input size="large" maxLength={2} placeholder="SP" style={{ textTransform: 'uppercase' }} />
+                <Input size="large" maxLength={2} placeholder="SP" style={{ textTransform: 'uppercase' }} autoComplete="off" />
               </Form.Item>
             </Col>
             <Col xs={24} md={10}>
@@ -547,12 +653,32 @@ export function StudentCreatePage() {
                 label="Telefone / WhatsApp"
                 rules={[{ required: true, message: 'Informe o celular com DDI +55' }]}
               >
-                <Input size="large" placeholder="+5511999999999" inputMode="tel" />
+                {isEdit ? (
+                  <Input.Password
+                    size="large"
+                    placeholder="+5511999999999"
+                    inputMode="tel"
+                    visibilityToggle
+                    autoComplete="off"
+                  />
+                ) : (
+                  <Input size="large" placeholder="+5511999999999" inputMode="tel" autoComplete="off" />
+                )}
               </Form.Item>
             </Col>
             <Col xs={24} md={10}>
               <Form.Item name="altPhoneE164" label="Contato alternativo">
-                <Input size="large" placeholder="+5511…" inputMode="tel" />
+                {isEdit ? (
+                  <Input.Password
+                    size="large"
+                    placeholder="+5511…"
+                    inputMode="tel"
+                    visibilityToggle
+                    autoComplete="off"
+                  />
+                ) : (
+                  <Input size="large" placeholder="+5511…" inputMode="tel" autoComplete="off" />
+                )}
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
@@ -566,6 +692,12 @@ export function StudentCreatePage() {
               </Form.Item>
             </Col>
           </Row>
+          ) : (
+            <Typography.Text type="secondary">
+              Endereço e telefones ocultos nesta visualização. O opt-in de WhatsApp permanece nos
+              dados salvos.
+            </Typography.Text>
+          )}
         </section>
 
         <section id="sec-curso" className="abda-form-section abda-surface-panel">
@@ -836,6 +968,20 @@ export function StudentCreatePage() {
           </Space>
         </div>
       </Form>
+
+      {isEdit && studentId ? (
+        <StudentAssessmentsBlock studentId={studentId} />
+      ) : null}
+
+      {isEdit && studentId ? (
+        <StudentEnrollModal
+          open={enrollOpen}
+          onClose={() => setEnrollOpen(false)}
+          studentId={studentId}
+          studentName={String(fullName ?? editInitialValues?.fullName ?? 'Aluno')}
+          studyAuthorized={studyAuthorized}
+        />
+      ) : null}
     </div>
   );
 }

@@ -17,6 +17,7 @@ from app.models import (
     Teacher,
     User,
 )
+from app.models.enums import EnrollmentStatus
 from app.services.student_consent import is_study_authorized
 from app.services.student_documents import kind_label
 
@@ -80,12 +81,35 @@ def student_document_public(doc: StudentDocument) -> dict:
     }
 
 
-def student_public(s: Student) -> dict:
+def _student_current_classes(s: Student) -> list[dict]:
+    if "enrollments" not in s.__dict__ or s.enrollments is None:
+        return []
+    out: list[dict] = []
+    for e in s.enrollments:
+        if e.status not in (EnrollmentStatus.ACTIVE, EnrollmentStatus.PAUSED):
+            continue
+        cg_name = None
+        if "class_group" in e.__dict__ and e.class_group is not None:
+            cg_name = e.class_group.name
+        out.append(
+            {
+                "enrollmentId": str(e.id),
+                "classGroupId": str(e.class_group_id),
+                "classGroupName": cg_name,
+                "status": e.status.value,
+            }
+        )
+    out.sort(key=lambda c: (0 if c["status"] == "ACTIVE" else 1, c["classGroupName"] or ""))
+    return out
+
+
+def student_public(s: Student, *, for_list: bool = False) -> dict:
     age = age_from_birth_date(s.birth_date) if s.birth_date else None
     docs = []
     if "documents" in s.__dict__ and s.documents is not None:
         docs = [student_document_public(d) for d in s.documents]
-    return {
+    current_classes = _student_current_classes(s)
+    data = {
         "id": str(s.id),
         "fullName": s.full_name,
         "cpf": s.cpf,
@@ -120,6 +144,8 @@ def student_public(s: Student) -> dict:
         "signerFullName": s.signer_full_name,
         "instituteRepresentativeName": s.institute_representative_name,
         "studyAuthorized": is_study_authorized(s),
+        "currentClasses": current_classes,
+        "hasActiveEnrollment": any(c["status"] == "ACTIVE" for c in current_classes),
         "documents": docs,
         "notes": s.notes,
         "archivedAt": _v(s.archived_at),
@@ -127,6 +153,31 @@ def student_public(s: Student) -> dict:
         "createdAt": _v(s.created_at),
         "updatedAt": _v(s.updated_at),
     }
+    if for_list:
+        for key in (
+            "cpf",
+            "rg",
+            "email",
+            "phoneE164",
+            "altPhoneE164",
+            "cep",
+            "addressStreet",
+            "addressNumber",
+            "addressComplement",
+            "addressNeighborhood",
+            "addressCity",
+            "addressUf",
+            "guardianRg",
+            "guardianCpf",
+            "guardianPhoneE164",
+            "documents",
+            "notes",
+            "signerFullName",
+            "instituteRepresentativeName",
+            "consentSignedPlace",
+        ):
+            data.pop(key, None)
+    return data
 
 
 def class_group_public(cg: ClassGroup) -> dict:
@@ -138,6 +189,7 @@ def class_group_public(cg: ClassGroup) -> dict:
         "weekday": cg.weekday,
         "startsAtLocal": cg.starts_at_local,
         "durationMinutes": cg.duration_minutes,
+        "maxStudents": cg.max_students,
         "isActive": cg.is_active,
         "archivedAt": _v(cg.archived_at),
         "createdByUserId": str(cg.created_by_user_id),
@@ -189,16 +241,25 @@ def attendance_session_public(s: AttendanceSession) -> dict:
 
 
 def assessment_public(a: Assessment) -> dict:
+    student_name = None
+    if "student" in a.__dict__ and a.student is not None:
+        student_name = a.student.full_name
+    class_name = None
+    if "class_group" in a.__dict__ and a.class_group is not None:
+        class_name = a.class_group.name
     return {
         "id": str(a.id),
         "studentId": str(a.student_id),
+        "studentName": student_name,
         "teacherId": str(a.teacher_id),
         "classGroupId": str(a.class_group_id) if a.class_group_id else None,
+        "classGroupName": class_name,
         "assessedAt": _v(a.assessed_at),
         "score": _v(a.score),
         "rubricLabel": a.rubric_label,
         "comment": a.comment,
         "createdAt": _v(a.created_at),
+        "updatedAt": _v(a.updated_at),
     }
 
 

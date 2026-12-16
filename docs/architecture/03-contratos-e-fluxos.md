@@ -90,7 +90,12 @@ Teacher: aluno só fica visível após matrícula em turma própria (ou matrícu
 Coordinator: visível globalmente.
 
 ### `GET /students` · `GET /students/:id` · `PATCH /students/:id`
-Listagem do teacher = DISTINCT students com enrollment ACTIVE em suas turmas.
+Listagem do teacher = alunos que criou **ou** com enrollment ACTIVE em turmas dele.
+
+**Lista (`GET /students`)** serializa com `for_list=True` (LGPD / shoulder surfing):
+- Inclui `currentClasses[]` (`enrollmentId`, `classGroupId`, `classGroupName`, `status` ACTIVE|PAUSED) e `hasActiveEnrollment` (há ACTIVE em `currentClasses`)
+- **Omite** CPF, RG, e-mail, telefones, endereço, documentos, notas e campos sensíveis de assinatura/representante
+- Detalhe `GET /students/:id` mantém campos completos (UI revela sob demanda na ficha)
 
 ---
 
@@ -149,8 +154,27 @@ Fluxo: validar ownership da turma → alunos devem estar matriculados ACTIVE →
   "comment": "Bom progresso"
 }
 ```
-Teacher: `teacherId` = self; student deve ser acessível (enrollment).  
-`GET /assessments?studentId=` · `PATCH /assessments/:id` · `DELETE` soft ou hard (coord only hard — decidir na Fase 1: soft delete via `deleted_at` opcional; v1 = hard só coord).
+Teacher: `teacherId` = self; student deve ser acessível (enrollment).
+
+### `GET /assessments`
+Query: `studentId` e/ou `classGroupId`. Resposta inclui `studentName`, `classGroupName`, `updatedAt`.
+
+### `POST /assessments/batch`
+```json
+{
+  "classGroupId": "...",
+  "assessedAt": "2026-03-04",
+  "rubricLabel": "Participação",
+  "items": [
+    { "studentId": "...", "score": 9, "comment": "..." }
+  ]
+}
+```
+
+### `PATCH /assessments/:id`
+Campos opcionais: `assessedAt`, `score`, `rubricLabel`, `comment`, `clearScore` (bool).  
+Acesso: staff, autor, ou quem tem acesso à turma da avaliação.  
+Hard delete não exposto na UI atual.
 
 ---
 
@@ -186,8 +210,8 @@ Efeito: cria `notice` + gera `message_jobs` PENDING para cada destinatário eleg
 
 ```mermaid
 sequenceDiagram
-  participant UI as Flutter M3
-  participant API as NestJS
+  participant UI as React / Ant Design
+  participant API as FastAPI
   participant DB as Postgres
   participant W as Worker
   participant WA as WhatsAppGateway
@@ -211,8 +235,8 @@ sequenceDiagram
   W->>DB: SENT/FAILED
 ```
 
-## Contratos compartilhados (artefato Fase 1)
+## Contratos compartilhados
 
-- OpenAPI 3 em `services/api/openapi.yaml` (gerado ou hand-written; fonte da verdade HTTP).
-- Prisma schema em `services/api/prisma/schema.prisma` (fonte da verdade DB).
-- Tipos Dart gerados ou espelhados a partir do OpenAPI (evitar drift).
+- Schemas Pydantic + routers FastAPI em `services/api/app/` (fonte da verdade HTTP).
+- Modelos SQLAlchemy em `services/api/app/models/` (fonte da verdade DB).
+- Cliente tipado ad hoc em `apps/web/src/api/client.ts`.

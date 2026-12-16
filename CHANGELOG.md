@@ -7,6 +7,22 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Added
+- Painéis de **Matrículas**, **Chamada** e **Avaliação** na turma (histórico, lote, export).
+- Lista de **Alunos** com busca, filtros, turmas ativas e export CSV sem PII.
+- API: `GET /assessments?classGroupId=`, `POST /assessments/batch`, `PATCH /assessments/:id`.
+- Campos `currentClasses` / `hasActiveEnrollment` na listagem de alunos.
+- Docs: arquitetura visual (`11`), UX onda (`12`), MER colorido e AWS detalhado (`10`).
+- Skill de projeto `.cursor/skills/musicalizar-abda/`.
+
+### Changed
+- Lista `GET /students` omite CPF e dados sensíveis (`for_list`).
+- Ficha do aluno oculta PII até revelar; WhatsApp na lista vira ícone.
+- Matrículas: filtros por status, densidade e agrupamento.
+
+### Security
+- Redução de exposição de CPF/PII em listagens e exports.
+
 ## [0.3.0] — 2026-05-14
 
 ### Added

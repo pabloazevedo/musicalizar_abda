@@ -297,7 +297,10 @@ def test_list_after_create(
         ),
     )
     assert st.status_code == 201, st.text
-    assert st.json()["data"]["studyAuthorized"] is True
+    student_body = st.json()["data"]
+    assert student_body["studyAuthorized"] is True
+    assert student_body["cpf"] == student_cpf
+    student_id = student_body["id"]
 
     cg = client.post(
         "/api/v1/class-groups",
@@ -312,7 +315,12 @@ def test_list_after_create(
 
     students = client.get("/api/v1/students", headers=prof_h)
     assert students.status_code == 200
-    assert any(s["cpf"] == student_cpf for s in students.json()["data"])
+    listed = students.json()["data"]
+    match = next((s for s in listed if s["id"] == student_id), None)
+    assert match is not None
+    assert match["fullName"] == "Flow Aluno"
+    # List payload omits PII (for_list=True); detail/create still returns cpf.
+    assert "cpf" not in match
 
     groups = client.get("/api/v1/class-groups", headers=prof_h)
     assert groups.status_code == 200
