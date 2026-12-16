@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { AppShell } from './layout/AppShell';
+import { AccountabilityPage } from './pages/AccountabilityPage';
 import { ClassesPage } from './pages/ClassesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NoticesPage } from './pages/NoticesPage';
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="turmas" element={<ClassesPage />} />
         <Route path="alunos" element={<StudentsPage />} />
         <Route path="alunos/novo" element={<StudentCreatePage />} />
+        <Route path="alunos/:studentId/editar" element={<StudentCreatePage />} />
         <Route
           path="professores"
           element={
@@ -60,6 +62,7 @@ export default function App() {
           }
         />
         <Route path="avisos" element={<NoticesPage />} />
+        <Route path="prestacao-contas" element={<AccountabilityPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

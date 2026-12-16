@@ -118,8 +118,16 @@ export class ApiClient {
     return this.request<{ data: Json[] }>('GET', '/students').then((r) => r.data);
   }
 
+  getStudent(id: string) {
+    return this.request<{ data: Json }>('GET', `/students/${id}`).then((r) => r.data);
+  }
+
   createStudent(payload: Json) {
     return this.request<{ data: Json }>('POST', '/students', payload).then((r) => r.data);
+  }
+
+  updateStudent(id: string, payload: Json) {
+    return this.request<{ data: Json }>('PATCH', `/students/${id}`, payload).then((r) => r.data);
   }
 
   uploadStudentDocument(studentId: string, kind: 'REGISTRATION_FORM' | 'SOCIAL_RECORD', file: File) {
@@ -158,6 +166,10 @@ export class ApiClient {
     return this.request<{ data: Json }>('POST', '/class-groups', payload).then((r) => r.data);
   }
 
+  updateClassGroup(id: string, payload: Json) {
+    return this.request<{ data: Json }>('PATCH', `/class-groups/${id}`, payload).then((r) => r.data);
+  }
+
   listEnrollments(classGroupId: string) {
     return this.request<{ data: Json[] }>('GET', `/class-groups/${classGroupId}/enrollments`).then(
       (r) => r.data,
@@ -171,12 +183,98 @@ export class ApiClient {
     }).then((r) => r.data);
   }
 
+  updateEnrollment(enrollmentId: string, payload: Json) {
+    return this.request<{ data: Json }>('PATCH', `/enrollments/${enrollmentId}`, payload).then(
+      (r) => r.data,
+    );
+  }
+
+  listAttendance(classGroupId: string, from?: string, to?: string) {
+    const qs = new URLSearchParams();
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return this.request<{ data: Json[] }>(
+      'GET',
+      `/class-groups/${classGroupId}/attendance-sessions${suffix}`,
+    ).then((r) => r.data);
+  }
+
   createAttendance(classGroupId: string, payload: Json) {
     return this.request<{ data: Json }>(
       'POST',
       `/class-groups/${classGroupId}/attendance-sessions`,
       payload,
     ).then((r) => r.data);
+  }
+
+  private async downloadBlob(pathWithQuery: string, fallbackName: string): Promise<void> {
+    const res = await fetch(`${BASE}${pathWithQuery}`, {
+      headers: this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {},
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      let parsed: unknown = {};
+      try {
+        parsed = text ? JSON.parse(text) : {};
+      } catch {
+        parsed = {};
+      }
+      throw new Error(errorMessage(parsed, res.status));
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get('Content-Disposition') ?? '';
+    const match = /filename="([^"]+)"/.exec(cd);
+    const filename = match?.[1] ?? fallbackName;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  downloadAttendanceCsv(params: { from: string; to: string; classGroupId?: string }) {
+    const qs = new URLSearchParams({ from: params.from, to: params.to });
+    if (params.classGroupId) qs.set('classGroupId', params.classGroupId);
+    return this.downloadBlob(`/accountability/attendance.csv?${qs}`, 'frequencia.csv');
+  }
+
+  downloadAttendanceSheetPdf(params: { classGroupId: string; year: number; month: number }) {
+    const qs = new URLSearchParams({
+      classGroupId: params.classGroupId,
+      year: String(params.year),
+      month: String(params.month),
+    });
+    return this.downloadBlob(`/accountability/attendance-sheet.pdf?${qs}`, 'lista_presenca.pdf');
+  }
+
+  downloadClassDiaryPdf(params: { classGroupId: string; year: number; month: number }) {
+    const qs = new URLSearchParams({
+      classGroupId: params.classGroupId,
+      year: String(params.year),
+      month: String(params.month),
+    });
+    return this.downloadBlob(`/accountability/class-diary.pdf?${qs}`, 'diario.pdf');
+  }
+
+  async servedPublicJson(from: string, to: string) {
+    const qs = new URLSearchParams({ from, to, format: 'json' });
+    return this.request<{ data: Json }>('GET', `/accountability/served-public?${qs}`).then(
+      (r) => r.data,
+    );
+  }
+
+  downloadServedPublic(params: { from: string; to: string; format: 'csv' | 'pdf' }) {
+    const qs = new URLSearchParams({
+      from: params.from,
+      to: params.to,
+      format: params.format,
+    });
+    return this.downloadBlob(
+      `/accountability/served-public?${qs}`,
+      params.format === 'pdf' ? 'publico.pdf' : 'publico.csv',
+    );
   }
 
   createAssessment(payload: Json) {
@@ -189,6 +287,41 @@ export class ApiClient {
 
   noticeJobs(noticeId: string) {
     return this.request<{ data: Json[] }>('GET', `/notices/${noticeId}/jobs`).then((r) => r.data);
+  }
+
+  calendarDay(date: string, classGroupId?: string) {
+    const qs = new URLSearchParams({ date });
+    if (classGroupId) qs.set('classGroupId', classGroupId);
+    return this.request<{ data: Json }>('GET', `/calendar/day?${qs}`).then((r) => r.data);
+  }
+
+  calendarRange(params: {
+    from: string;
+    to: string;
+    classGroupId?: string;
+    onlyNonSchool?: boolean;
+  }) {
+    const qs = new URLSearchParams({ from: params.from, to: params.to });
+    if (params.classGroupId) qs.set('classGroupId', params.classGroupId);
+    if (params.onlyNonSchool) qs.set('onlyNonSchool', 'true');
+    return this.request<{ data: Json }>('GET', `/calendar/range?${qs}`).then((r) => r.data);
+  }
+
+  listCalendarBreaks(params?: { from?: string; to?: string; classGroupId?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set('from', params.from);
+    if (params?.to) qs.set('to', params.to);
+    if (params?.classGroupId) qs.set('classGroupId', params.classGroupId);
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return this.request<{ data: Json[] }>('GET', `/calendar/breaks${suffix}`).then((r) => r.data);
+  }
+
+  createCalendarBreak(payload: Json) {
+    return this.request<{ data: Json }>('POST', '/calendar/breaks', payload).then((r) => r.data);
+  }
+
+  deleteCalendarBreak(id: string) {
+    return this.request<void>('DELETE', `/calendar/breaks/${id}`);
   }
 }
 

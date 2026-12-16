@@ -223,9 +223,22 @@ def update_student(
     for k, v in address_dict(dto).items():
         setattr(student, k, v)
 
+    db.add(
+        AuditLog(
+            actor_user_id=UUID(user.user_id),
+            action="student.update",
+            entity_type="student",
+            entity_id=student.id,
+            meta={"studentId": str(student.id)},
+        )
+    )
     db.commit()
-    db.refresh(student)
-    return {"data": student_public(student)}
+    student = db.scalar(
+        select(Student)
+        .where(Student.id == student_id)
+        .options(joinedload(Student.documents))
+    )
+    return {"data": student_public(student)}  # type: ignore[arg-type]
 
 
 def _doc_http(exc: StudentDocumentError) -> HTTPException:

@@ -1,12 +1,18 @@
 :root {
+  /* Paleta Instituto Abda — institutoabda.com.br */
   --abda-primary: #354463;
-  --abda-primary-deep: #24314a;
+  --abda-primary-deep: #2a3750;
   --abda-secondary: #fac033;
+  --abda-secondary-soft: #f2c63f;
   --abda-tertiary: #0b8a41;
-  --abda-surface: #f3f5f9;
-  --abda-ink: #1c2433;
-  --font-display: "Fraunces", Georgia, serif;
-  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --abda-surface: #f8fafc;
+  --abda-ink: #292943;
+  --abda-muted: #727c92;
+  /* Fontes do site: Quicksand (UI), Merriweather (títulos), Caveat (destaque) */
+  --font-body: "Quicksand", sans-serif;
+  --font-display: "Quicksand", sans-serif;
+  --font-serif: "Merriweather", Georgia, serif;
+  --font-accent: "Caveat", cursive;
 }
 
 html,
@@ -22,7 +28,7 @@ body {
   background:
     radial-gradient(1200px 600px at 10% -10%, rgba(53, 68, 99, 0.12), transparent 55%),
     radial-gradient(900px 500px at 100% 0%, rgba(250, 192, 51, 0.14), transparent 50%),
-    linear-gradient(180deg, #eef2f7 0%, var(--abda-surface) 45%, #e8edf5 100%);
+    linear-gradient(180deg, #f3f5f7 0%, var(--abda-surface) 45%, #eef1f5 100%);
   background-attachment: fixed;
 }
 
@@ -31,7 +37,17 @@ h2,
 h3,
 .abda-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+}
+
+.abda-accent {
+  font-family: var(--font-accent);
+  font-weight: 700;
+}
+
+.abda-serif {
+  font-family: var(--font-serif);
 }
 
 .abda-page {
@@ -68,8 +84,8 @@ h3,
 
 .abda-shell-sider {
   background:
-    linear-gradient(175deg, rgba(250, 192, 51, 0.12) 0%, transparent 28%),
-    linear-gradient(180deg, #2c3a55 0%, var(--abda-primary-deep) 55%, #1a2438 100%) !important;
+    linear-gradient(175deg, rgba(250, 192, 51, 0.14) 0%, transparent 28%),
+    linear-gradient(180deg, #354463 0%, var(--abda-primary-deep) 55%, #24314a 100%) !important;
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 

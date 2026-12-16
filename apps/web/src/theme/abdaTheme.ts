@@ -1,13 +1,26 @@
 import type { ThemeConfig } from 'antd';
 
+/**
+ * Identidade visual alinhada a https://institutoabda.com.br
+ * (assets/css/style.css + Google Fonts do site).
+ */
 export const ABDA = {
   primary: '#354463',
-  primaryDeep: '#24314a',
+  primaryDeep: '#2a3750',
   secondary: '#FAC033',
+  secondarySoft: '#F2C63F',
   tertiary: '#0B8A41',
-  surface: '#f3f5f9',
-  ink: '#1c2433',
-  muted: '#5c6b82',
+  surface: '#f8fafc',
+  ink: '#292943',
+  muted: '#727C92',
+  link: '#727C92',
+};
+
+export const ABDA_FONTS = {
+  body: '"Quicksand", sans-serif',
+  display: '"Quicksand", sans-serif',
+  accent: '"Caveat", cursive',
+  serif: '"Merriweather", Georgia, serif',
 };
 
 export const abdaTheme: ThemeConfig = {
@@ -16,13 +29,14 @@ export const abdaTheme: ThemeConfig = {
     colorInfo: ABDA.primary,
     colorSuccess: ABDA.tertiary,
     colorWarning: ABDA.secondary,
+    colorLink: ABDA.primary,
     colorText: ABDA.ink,
     colorTextSecondary: ABDA.muted,
     colorBgLayout: ABDA.surface,
     colorBgContainer: '#ffffff',
     borderRadius: 10,
     borderRadiusLG: 14,
-    fontFamily: '"Source Sans 3", "Segoe UI", sans-serif',
+    fontFamily: ABDA_FONTS.body,
     fontSize: 15,
     controlHeight: 40,
     motionDurationMid: '0.22s',
@@ -49,9 +63,9 @@ export const abdaTheme: ThemeConfig = {
       fontWeight: 600,
     },
     Table: {
-      headerBg: '#eef1f6',
+      headerBg: '#f3f5f7',
       headerColor: ABDA.primary,
-      rowHoverBg: '#f7f8fb',
+      rowHoverBg: '#f8fafc',
     },
     Tabs: {
       inkBarColor: ABDA.secondary,

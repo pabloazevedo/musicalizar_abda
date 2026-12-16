@@ -50,6 +50,15 @@ ENUM_DDL = [
     """DO $$ BEGIN
       CREATE TYPE "StudentDocumentKind" AS ENUM ('REGISTRATION_FORM', 'SOCIAL_RECORD');
     EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "SessionStatus" AS ENUM ('HELD', 'CANCELLED', 'HOLIDAY', 'MAKEUP');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "EnrollmentEndReason" AS ENUM ('COMPLETED', 'DROPPED', 'TRANSFERRED', 'OTHER');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
+    """DO $$ BEGIN
+      CREATE TYPE "CalendarBreakKind" AS ENUM ('SERVICE_PAUSE', 'ACTIVITY_SUSPENSION', 'OTHER');
+    EXCEPTION WHEN duplicate_object THEN null; END $$;""",
 ]
 
 STUDENT_COLUMN_DDL = [
@@ -68,6 +77,21 @@ STUDENT_COLUMN_DDL = [
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS consent_signed_place VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS signer_full_name VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS institute_representative_name VARCHAR',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ',
+]
+
+ONDA1_COLUMN_DDL = [
+    'ALTER TABLE class_groups ADD COLUMN IF NOT EXISTS duration_minutes INTEGER',
+    'ALTER TABLE class_groups ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ',
+    'ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS end_reason "EnrollmentEndReason"',
+    'ALTER TABLE enrollments ADD COLUMN IF NOT EXISTS end_reason_notes TEXT',
+    """DO $$ BEGIN
+      ALTER TABLE attendance_sessions ADD COLUMN status "SessionStatus" NOT NULL DEFAULT 'HELD';
+    EXCEPTION WHEN duplicate_column THEN null; END $$;""",
+    'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS status_reason VARCHAR',
+    'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS duration_minutes INTEGER',
+    'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS content TEXT',
+    'ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ',
 ]
 
 VALID_CPFS = [
@@ -92,8 +116,27 @@ def _db_available(url: str) -> bool:
         return False
 
 
+def _cpf_check_digits(base9: str) -> str:
+    def digit(nums: str) -> str:
+        total = sum(int(n) * w for n, w in zip(nums, range(len(nums) + 1, 1, -1)))
+        rem = total % 11
+        return "0" if rem < 2 else str(11 - rem)
+
+    d1 = digit(base9)
+    d2 = digit(base9 + d1)
+    return d1 + d2
+
+
+def _generate_cpf(seed: int) -> str:
+    base = f"{seed % 1_000_000_000:09d}"
+    if base == base[0] * 9:
+        base = f"{(seed + 1) % 1_000_000_000:09d}"
+    return base + _cpf_check_digits(base)
+
+
 def allocate_cpf(db: Session, used: set[str]) -> str:
-    for cpf in VALID_CPFS:
+    candidates = list(VALID_CPFS) + [_generate_cpf(10_000 + i) for i in range(200)]
+    for cpf in candidates:
         if cpf in used:
             continue
         if db.scalar(select(Teacher.id).where(Teacher.cpf == cpf)):
@@ -102,7 +145,6 @@ def allocate_cpf(db: Session, used: set[str]) -> str:
             continue
         used.add(cpf)
         return cpf
-    # sufixos sintéticos raros — gerar a partir de lista expandida
     raise RuntimeError("Sem CPF de teste disponível na pool")
 
 
@@ -122,6 +164,9 @@ def engine(database_url: str):
         Base.metadata.create_all(bind=conn)
         for ddl in STUDENT_COLUMN_DDL:
             conn.execute(text(ddl))
+        for ddl in ONDA1_COLUMN_DDL:
+            conn.execute(text(ddl))
+        conn.execute(text('ALTER TABLE calendar_breaks ADD COLUMN IF NOT EXISTS class_group_id UUID'))
     yield eng
     eng.dispose()
 

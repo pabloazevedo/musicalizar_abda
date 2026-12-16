@@ -19,13 +19,16 @@ from app.models import (
     Student,
     Teacher,
 )
-from app.models.enums import AttendanceStatus
+from app.models.enums import AttendanceStatus, EnrollmentEndReason, SessionStatus
 from app.schemas.common import (
     CreateAttendanceIn,
     CreateClassGroupIn,
     CreateEnrollmentIn,
+    UpdateClassGroupIn,
     UpdateEnrollmentIn,
 )
+from app.services.audit import write_audit
+from app.services.enrollment_eligibility import student_ids_enrolled_on_date
 from app.services.serialize import (
     attendance_session_public,
     class_group_public,
@@ -74,6 +77,7 @@ def create_class_group(
         instrument_or_subject=dto.instrumentOrSubject,
         weekday=dto.weekday,
         starts_at_local=dto.startsAtLocal,
+        duration_minutes=dto.durationMinutes,
         teacher_id=teacher_id,  # type: ignore[arg-type]
         created_by_user_id=UUID(user.user_id),
     )
@@ -103,6 +107,54 @@ def get_class_group(
     user: Annotated[AuthUser, Depends(get_current_user)],
 ):
     cg = assert_class_group_access(db, user, class_group_id)
+    return {"data": class_group_public(cg)}
+
+
+@router.patch("/class-groups/{class_group_id}")
+def update_class_group(
+    class_group_id: UUID,
+    dto: UpdateClassGroupIn,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[AuthUser, Depends(get_current_user)],
+):
+    cg = assert_class_group_access(db, user, class_group_id)
+    before = class_group_public(cg)
+    if dto.name is not None:
+        cg.name = dto.name
+    if dto.instrumentOrSubject is not None:
+        cg.instrument_or_subject = dto.instrumentOrSubject
+    if dto.weekday is not None:
+        cg.weekday = dto.weekday
+    if dto.startsAtLocal is not None:
+        cg.starts_at_local = dto.startsAtLocal
+    if dto.durationMinutes is not None:
+        cg.duration_minutes = dto.durationMinutes
+    if dto.isActive is not None:
+        cg.is_active = dto.isActive
+        if not dto.isActive and cg.archived_at is None:
+            from datetime import datetime, timezone
+
+            cg.archived_at = datetime.now(timezone.utc)
+    if dto.teacherId is not None:
+        if not is_staff(user):
+            raise HTTPException(
+                status_code=403, detail={"code": "FORBIDDEN", "message": "Somente staff altera professor"}
+            )
+        if not db.get(Teacher, dto.teacherId):
+            raise HTTPException(
+                status_code=400, detail={"code": "VALIDATION_ERROR", "message": "teacherId inválido"}
+            )
+        cg.teacher_id = dto.teacherId
+    write_audit(
+        db,
+        actor_user_id=user.user_id,
+        action="class_group.update",
+        entity_type="class_group",
+        entity_id=cg.id,
+        meta={"before": before, "after": class_group_public(cg)},
+    )
+    db.commit()
+    db.refresh(cg)
     return {"data": class_group_public(cg)}
 
 
@@ -162,6 +214,15 @@ def enroll(
         enrolled_at=dto.enrolledAt,
     )
     db.add(e)
+    db.flush()
+    write_audit(
+        db,
+        actor_user_id=user.user_id,
+        action="enrollment.create",
+        entity_type="enrollment",
+        entity_id=e.id,
+        meta={"after": enrollment_public(e)},
+    )
     db.commit()
     e = db.scalar(
         select(Enrollment).where(Enrollment.id == e.id).options(joinedload(Enrollment.student))
@@ -180,8 +241,43 @@ def update_enrollment(
     if not e:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Enrollment not found"})
     assert_class_group_access(db, user, e.class_group_id)
+    before = {
+        "status": e.status.value,
+        "endedAt": e.ended_at.isoformat() if e.ended_at else None,
+        "endReason": e.end_reason.value if e.end_reason else None,
+        "endReasonNotes": e.end_reason_notes,
+    }
+    if dto.status in (EnrollmentStatus.ENDED, EnrollmentStatus.PAUSED) and dto.status != e.status:
+        if dto.status == EnrollmentStatus.ENDED and not dto.endReason:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "code": "VALIDATION_ERROR",
+                    "message": "Informe endReason ao encerrar matrícula",
+                },
+            )
     e.status = dto.status
     e.ended_at = dto.endedAt
+    if dto.endReason is not None:
+        e.end_reason = EnrollmentEndReason(dto.endReason.value)
+    if dto.endReasonNotes is not None:
+        e.end_reason_notes = dto.endReasonNotes.strip() or None
+    write_audit(
+        db,
+        actor_user_id=user.user_id,
+        action="enrollment.update",
+        entity_type="enrollment",
+        entity_id=e.id,
+        meta={
+            "before": before,
+            "after": {
+                "status": e.status.value,
+                "endedAt": e.ended_at.isoformat() if e.ended_at else None,
+                "endReason": e.end_reason.value if e.end_reason else None,
+                "endReasonNotes": e.end_reason_notes,
+            },
+        },
+    )
     db.commit()
     e = db.scalar(
         select(Enrollment).where(Enrollment.id == enrollment_id).options(joinedload(Enrollment.student))
@@ -220,36 +316,49 @@ def create_attendance(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[AuthUser, Depends(get_current_user)],
 ):
-    assert_class_group_access(db, user, class_group_id)
-    active_ids = {
-        str(x)
-        for x in db.scalars(
-            select(Enrollment.student_id).where(
-                Enrollment.class_group_id == class_group_id,
-                Enrollment.status == EnrollmentStatus.ACTIVE,
-            )
-        ).all()
-    }
+    cg = assert_class_group_access(db, user, class_group_id)
+    eligible_ids = student_ids_enrolled_on_date(db, class_group_id, dto.sessionDate)
+    session_status = dto.status or SessionStatus.HELD
+
+    if session_status == SessionStatus.HELD and not dto.records:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "VALIDATION_ERROR", "message": "Informe records para aula realizada"},
+        )
+
     for record in dto.records:
-        if str(record.studentId) not in active_ids:
+        if str(record.studentId) not in eligible_ids:
             raise HTTPException(
                 status_code=400,
                 detail={
                     "code": "VALIDATION_ERROR",
-                    "message": f"Student {record.studentId} is not actively enrolled",
+                    "message": (
+                        f"Aluno {record.studentId} não estava matriculado na data "
+                        f"{dto.sessionDate.isoformat()}"
+                    ),
                 },
             )
 
     existing = db.scalar(
-        select(AttendanceSession).where(
+        select(AttendanceSession)
+        .where(
             AttendanceSession.class_group_id == class_group_id,
             AttendanceSession.session_date == dto.sessionDate,
         )
+        .options(joinedload(AttendanceSession.records))
     )
     notes = dto.notes.strip() if dto.notes and dto.notes.strip() else None
+    content = dto.content.strip() if dto.content and dto.content.strip() else None
+    status_reason = dto.statusReason.strip() if dto.statusReason and dto.statusReason.strip() else None
+    duration = dto.durationMinutes if dto.durationMinutes is not None else cg.duration_minutes
 
     if existing:
+        before = attendance_session_public(existing)
         existing.notes = notes
+        existing.content = content
+        existing.status = SessionStatus(session_status.value)
+        existing.status_reason = status_reason
+        existing.duration_minutes = duration
         for record in dto.records:
             rec = db.scalar(
                 select(AttendanceRecord).where(
@@ -270,6 +379,20 @@ def create_attendance(
                         notes=rnotes,
                     )
                 )
+        db.flush()
+        session = db.scalar(
+            select(AttendanceSession)
+            .where(AttendanceSession.id == existing.id)
+            .options(joinedload(AttendanceSession.records))
+        )
+        write_audit(
+            db,
+            actor_user_id=user.user_id,
+            action="attendance.update",
+            entity_type="attendance_session",
+            entity_id=existing.id,
+            meta={"before": before, "after": attendance_session_public(session)},  # type: ignore[arg-type]
+        )
         db.commit()
         session = db.scalar(
             select(AttendanceSession)
@@ -281,6 +404,10 @@ def create_attendance(
             class_group_id=class_group_id,
             session_date=dto.sessionDate,
             notes=notes,
+            content=content,
+            status=SessionStatus(session_status.value),
+            status_reason=status_reason,
+            duration_minutes=duration,
             created_by_user_id=UUID(user.user_id),
         )
         db.add(session)
@@ -295,10 +422,24 @@ def create_attendance(
                     notes=rnotes,
                 )
             )
-        db.commit()
+        db.flush()
         session = db.scalar(
             select(AttendanceSession)
             .where(AttendanceSession.id == session.id)
+            .options(joinedload(AttendanceSession.records))
+        )
+        write_audit(
+            db,
+            actor_user_id=user.user_id,
+            action="attendance.create",
+            entity_type="attendance_session",
+            entity_id=session.id,  # type: ignore[union-attr]
+            meta={"after": attendance_session_public(session)},  # type: ignore[arg-type]
+        )
+        db.commit()
+        session = db.scalar(
+            select(AttendanceSession)
+            .where(AttendanceSession.id == session.id)  # type: ignore[union-attr]
             .options(joinedload(AttendanceSession.records))
         )
 

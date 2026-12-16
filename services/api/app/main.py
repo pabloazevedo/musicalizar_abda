@@ -4,7 +4,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.errors import http_exception_handler, validation_exception_handler
 from app.core.version import get_version, version_payload
-from app.routers import assessments, auth, class_groups, notices, students, teachers, users
+from app.routers import (
+    accountability,
+    assessments,
+    auth,
+    calendar,
+    class_groups,
+    notices,
+    students,
+    teachers,
+    users,
+)
 
 app = FastAPI(title="Musicalizar - Abda API", version=get_version())
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
@@ -18,6 +28,8 @@ app.include_router(students.router, prefix=PREFIX)
 app.include_router(class_groups.router, prefix=PREFIX)
 app.include_router(assessments.router, prefix=PREFIX)
 app.include_router(notices.router, prefix=PREFIX)
+app.include_router(accountability.router, prefix=PREFIX)
+app.include_router(calendar.router, prefix=PREFIX)
 
 
 @app.get("/health")

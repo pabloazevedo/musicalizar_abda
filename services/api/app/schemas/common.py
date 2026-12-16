@@ -15,10 +15,12 @@ from app.core.br_validators import (
 from app.models.enums import (
     AttendanceStatus,
     ConsentSignerRole,
+    EnrollmentEndReason,
     EnrollmentStatus,
     NoticeSegment,
     Role,
     SchoolShift,
+    SessionStatus,
 )
 
 
@@ -320,6 +322,17 @@ class CreateClassGroupIn(BaseModel):
     instrumentOrSubject: str | None = None
     weekday: int | None = None
     startsAtLocal: str | None = None
+    durationMinutes: int | None = Field(default=None, ge=15, le=480)
+    teacherId: UUID | None = None
+
+
+class UpdateClassGroupIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1)
+    instrumentOrSubject: str | None = None
+    weekday: int | None = None
+    startsAtLocal: str | None = None
+    durationMinutes: int | None = Field(default=None, ge=15, le=480)
+    isActive: bool | None = None
     teacherId: UUID | None = None
 
 
@@ -331,6 +344,8 @@ class CreateEnrollmentIn(BaseModel):
 class UpdateEnrollmentIn(BaseModel):
     status: EnrollmentStatus
     endedAt: date | None = None
+    endReason: EnrollmentEndReason | None = None
+    endReasonNotes: str | None = None
 
 
 class AttendanceRecordIn(BaseModel):
@@ -341,8 +356,12 @@ class AttendanceRecordIn(BaseModel):
 
 class CreateAttendanceIn(BaseModel):
     sessionDate: date
-    records: list[AttendanceRecordIn]
+    records: list[AttendanceRecordIn] = Field(default_factory=list)
     notes: str | None = None
+    status: SessionStatus | None = SessionStatus.HELD
+    statusReason: str | None = None
+    durationMinutes: int | None = Field(default=None, ge=15, le=480)
+    content: str | None = None
 
 
 class CreateAssessmentIn(BaseModel):

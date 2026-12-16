@@ -1,5 +1,6 @@
 import {
   BellOutlined,
+  FileProtectOutlined,
   LogoutOutlined,
   ReadOutlined,
   TeamOutlined,
@@ -29,6 +30,10 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Ficha de inscrição',
     subtitle: 'Cadastro completo com LGPD e autorização de estudo.',
   },
+  '/alunos/editar': {
+    title: 'Editar aluno',
+    subtitle: 'Atualize cadastro, documentos e consentimentos.',
+  },
   '/professores': {
     title: 'Professores',
     subtitle: 'Perfis docentes e papéis no sistema.',
@@ -39,7 +44,11 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   '/avisos': {
     title: 'Avisos',
-    subtitle: 'Mensagens WhatsApp para turmas e alunos.',
+    subtitle: 'Comunicados WhatsApp para turmas e alunos do seu escopo.',
+  },
+  '/prestacao-contas': {
+    title: 'Prestação de contas',
+    subtitle: 'Listas de presença, frequência, público atendido e diário.',
   },
 };
 
@@ -71,11 +80,23 @@ export function AppShell() {
         ]
       : []),
     { key: '/avisos', icon: <BellOutlined />, label: <Link to="/avisos">Avisos</Link> },
+    {
+      key: '/prestacao-contas',
+      icon: <FileProtectOutlined />,
+      label: <Link to="/prestacao-contas">Prestação de contas</Link>,
+    },
   ];
 
   const selected =
-    items.find((i) => location.pathname.startsWith(i.key))?.key ?? '/turmas';
-  const meta = TITLES[location.pathname] ?? TITLES[selected] ?? TITLES['/turmas'];
+    [...items]
+      .sort((a, b) => b.key.length - a.key.length)
+      .find((i) => location.pathname.startsWith(i.key))?.key ?? '/turmas';
+  const editStudent = /^\/alunos\/[^/]+\/editar$/.test(location.pathname);
+  const meta =
+    (editStudent ? TITLES['/alunos/editar'] : undefined) ??
+    TITLES[location.pathname] ??
+    TITLES[selected] ??
+    TITLES['/turmas'];
 
   return (
     <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
@@ -87,7 +108,7 @@ export function AppShell() {
         style={{ position: 'relative' }}
       >
         <div style={{ padding: '20px 18px 12px' }}>
-          <BrandMark variant="white" height={28} />
+          <BrandMark variant="white" height={38} />
           <div
             className="abda-display"
             style={{

@@ -25,10 +25,18 @@ import {
 } from 'antd';
 import type { UploadFile } from 'antd/es/upload/interface';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { ABDA } from '../theme/abdaTheme';
+
+type ExistingDoc = {
+  id: string;
+  kind: string;
+  kindLabel?: string;
+  originalFilename: string;
+  downloadPath?: string;
+};
 
 const SHIFT_OPTIONS = [
   { value: 'MORNING', label: 'Manhã' },
@@ -94,11 +102,19 @@ function SectionTitle({
 
 export function StudentCreatePage() {
   const navigate = useNavigate();
+  const { studentId } = useParams<{ studentId?: string }>();
+  const isEdit = Boolean(studentId);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
+  const [loadingStudent, setLoadingStudent] = useState(isEdit);
   const [activeStep, setActiveStep] = useState(0);
   const [fichaFiles, setFichaFiles] = useState<UploadFile[]>([]);
   const [prontuarioFiles, setProntuarioFiles] = useState<UploadFile[]>([]);
+  const [existingDocs, setExistingDocs] = useState<ExistingDoc[]>([]);
+  const [editInitialValues, setEditInitialValues] = useState<Record<string, unknown> | null>(
+    null,
+  );
+  const skipAutoSignerRef = useRef(isEdit);
 
   const birthDate = Form.useWatch('birthDate', form) as Dayjs | null | undefined;
   const fullName = Form.useWatch('fullName', form) as string | undefined;
@@ -107,8 +123,81 @@ export function StudentCreatePage() {
   const age = useMemo(() => ageFromBirth(birthDate ?? null), [birthDate]);
   const isMinor = age !== null && age < 18;
   const docsReady = fichaFiles.length > 0 && prontuarioFiles.length > 0;
+  const hasExistingFicha = existingDocs.some((d) => d.kind === 'REGISTRATION_FORM');
+  const hasExistingProntuario = existingDocs.some((d) => d.kind === 'SOCIAL_RECORD');
 
   useEffect(() => {
+    if (!studentId) {
+      setLoadingStudent(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      setLoadingStudent(true);
+      try {
+        const s = await api.getStudent(studentId);
+        if (cancelled) return;
+        skipAutoSignerRef.current = true;
+        setEditInitialValues({
+          fullName: s.fullName,
+          birthDate: s.birthDate ? dayjs(String(s.birthDate)) : null,
+          cpf: s.cpf,
+          rg: s.rg ?? undefined,
+          email: s.email ?? undefined,
+          phoneE164: s.phoneE164,
+          altPhoneE164: s.altPhoneE164 ?? undefined,
+          cep: s.cep ?? undefined,
+          addressStreet: s.addressStreet ?? undefined,
+          addressNumber: s.addressNumber ?? undefined,
+          addressComplement: s.addressComplement ?? undefined,
+          addressNeighborhood: s.addressNeighborhood ?? undefined,
+          addressCity: s.addressCity ?? undefined,
+          addressUf: s.addressUf ?? undefined,
+          guardianName: s.guardianName ?? undefined,
+          guardianRelationship: s.guardianRelationship ?? undefined,
+          guardianRg: s.guardianRg ?? undefined,
+          guardianCpf: s.guardianCpf ?? undefined,
+          guardianPhoneE164: s.guardianPhoneE164 ?? undefined,
+          courseOrWorkshop: s.courseOrWorkshop ?? undefined,
+          schoolShift: s.schoolShift ?? undefined,
+          schedulePreference: s.schedulePreference ?? undefined,
+          classLocation: s.classLocation ?? undefined,
+          whatsappOptIn: Boolean(s.whatsappOptIn),
+          lgpdConsent: Boolean(s.lgpdConsent),
+          enrollmentConsent: Boolean(s.enrollmentConsent),
+          consentSignerRole: s.consentSignerRole ?? undefined,
+          consentSignedPlace: s.consentSignedPlace ?? 'Instituto Abda',
+          signerFullName: s.signerFullName ?? undefined,
+          instituteRepresentativeName: s.instituteRepresentativeName ?? undefined,
+          notes: s.notes ?? undefined,
+        });
+        const docs = Array.isArray(s.documents)
+          ? (s.documents as ExistingDoc[]).map((d) => ({
+              id: String(d.id),
+              kind: String(d.kind),
+              kindLabel: d.kindLabel ? String(d.kindLabel) : undefined,
+              originalFilename: String(d.originalFilename),
+              downloadPath: d.downloadPath ? String(d.downloadPath) : undefined,
+            }))
+          : [];
+        setExistingDocs(docs);
+      } catch (e) {
+        message.error(e instanceof Error ? e.message : 'Erro ao carregar aluno');
+        navigate('/alunos');
+      } finally {
+        if (!cancelled) setLoadingStudent(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId, navigate]);
+
+  useEffect(() => {
+    if (skipAutoSignerRef.current) {
+      skipAutoSignerRef.current = false;
+      return;
+    }
     if (isMinor) {
       form.setFieldsValue({ consentSignerRole: 'LEGAL_GUARDIAN' });
       if (guardianName?.trim()) {
@@ -128,14 +217,36 @@ export function StudentCreatePage() {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  if (loadingStudent || (isEdit && !editInitialValues)) {
+    return (
+      <div className="abda-student-create">
+        <Typography.Text type="secondary">Carregando ficha do aluno…</Typography.Text>
+      </div>
+    );
+  }
+
+  const formInitialValues = editInitialValues ?? {
+    phoneE164: '+55',
+    whatsappOptIn: true,
+    lgpdConsent: false,
+    enrollmentConsent: false,
+    consentSignedPlace: 'Instituto Abda',
+    birthDate: dayjs().subtract(12, 'year'),
+    classLocation: 'Sede Instituto Abda',
+  };
+
   return (
     <div className="abda-student-create">
       <div className="abda-student-create__toolbar">
         <div className="abda-student-create__toolbar-copy">
           <Typography.Text strong style={{ color: ABDA.primary, fontSize: 15 }}>
-            Cadastro completo do aluno
+            {isEdit ? 'Editar cadastro do aluno' : 'Cadastro completo do aluno'}
           </Typography.Text>
-          <p>Preencha os dados, anexe os documentos assinados e confirme a autorização.</p>
+          <p>
+            {isEdit
+              ? 'Atualize os dados, substitua documentos se necessário e confirme os consentimentos.'
+              : 'Preencha os dados, anexe os documentos assinados e confirme a autorização.'}
+          </p>
         </div>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/alunos')}>
           Voltar à lista
@@ -168,20 +279,13 @@ export function StudentCreatePage() {
       </div>
 
       <Form
+        key={isEdit ? `edit-${studentId}` : 'create'}
         form={form}
         layout="vertical"
         requiredMark="optional"
         className="abda-student-create__form"
         scrollToFirstError={{ behavior: 'smooth', block: 'center' }}
-        initialValues={{
-          phoneE164: '+55',
-          whatsappOptIn: true,
-          lgpdConsent: false,
-          enrollmentConsent: false,
-          consentSignedPlace: 'Instituto Abda',
-          birthDate: dayjs().subtract(12, 'year'),
-          classLocation: 'Sede Instituto Abda',
-        }}
+        initialValues={formInitialValues}
         onFinishFailed={() => {
           message.warning('Revise os campos destacados antes de salvar.');
         }}
@@ -195,7 +299,7 @@ export function StudentCreatePage() {
               computedAge !== null && computedAge < 18
                 ? 'LEGAL_GUARDIAN'
                 : v.consentSignerRole || 'SELF';
-            const created = await api.createStudent({
+            const payload = {
               ...v,
               birthDate: birthIso,
               email: v.email || null,
@@ -222,20 +326,28 @@ export function StudentCreatePage() {
               addressNeighborhood: v.addressNeighborhood || null,
               addressCity: v.addressCity || null,
               addressUf: v.addressUf ? String(v.addressUf).toUpperCase() : null,
-            });
-            const studentId = String(created.id);
+              notes: v.notes || null,
+            };
+            const saved = isEdit
+              ? await api.updateStudent(studentId!, payload)
+              : await api.createStudent(payload);
+            const id = String(saved.id);
             const ficha = fileFromList(fichaFiles);
             const prontuario = fileFromList(prontuarioFiles);
             if (ficha) {
-              await api.uploadStudentDocument(studentId, 'REGISTRATION_FORM', ficha);
+              await api.uploadStudentDocument(id, 'REGISTRATION_FORM', ficha);
             }
             if (prontuario) {
-              await api.uploadStudentDocument(studentId, 'SOCIAL_RECORD', prontuario);
+              await api.uploadStudentDocument(id, 'SOCIAL_RECORD', prontuario);
             }
             message.success(
-              ficha || prontuario
-                ? 'Aluno cadastrado e documentos assinados salvos'
-                : 'Aluno cadastrado com autorização de estudo',
+              isEdit
+                ? ficha || prontuario
+                  ? 'Aluno atualizado e documentos salvos'
+                  : 'Aluno atualizado'
+                : ficha || prontuario
+                  ? 'Aluno cadastrado e documentos assinados salvos'
+                  : 'Aluno cadastrado com autorização de estudo',
             );
             navigate('/alunos');
           } catch (e) {
@@ -490,7 +602,11 @@ export function StudentCreatePage() {
           <SectionTitle
             step={5}
             title="Documentos assinados"
-            hint="Anexe a ficha e o prontuário assinados pelo aluno ou responsável. PDF ou imagem, até 12 MB."
+            hint={
+              isEdit
+                ? 'Substitua a ficha ou o prontuário enviando um novo arquivo. PDF ou imagem, até 12 MB.'
+                : 'Anexe a ficha e o prontuário assinados pelo aluno ou responsável. PDF ou imagem, até 12 MB.'
+            }
           />
           <div className="abda-doc-templates">
             <Button
@@ -510,12 +626,51 @@ export function StudentCreatePage() {
               Modelo — Prontuário social
             </Button>
           </div>
+          {isEdit && existingDocs.length > 0 ? (
+            <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }} size="small">
+              {existingDocs.map((doc) => (
+                <Typography.Text key={doc.id}>
+                  {doc.kindLabel ?? doc.kind}:{' '}
+                  <a
+                    href={api.studentDocumentDownloadUrl(studentId!, doc.id)}
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      try {
+                        const res = await fetch(api.studentDocumentDownloadUrl(studentId!, doc.id), {
+                          headers: api.accessToken
+                            ? { Authorization: `Bearer ${api.accessToken}` }
+                            : {},
+                        });
+                        if (!res.ok) throw new Error('Falha ao baixar documento');
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = doc.originalFilename;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      } catch (err) {
+                        message.error(err instanceof Error ? err.message : 'Erro no download');
+                      }
+                    }}
+                  >
+                    {doc.originalFilename}
+                  </a>
+                </Typography.Text>
+              ))}
+            </Space>
+          ) : null}
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
-              <div className={`abda-upload-card${fichaFiles.length ? ' abda-upload-card--ready' : ''}`}>
+              <div
+                className={`abda-upload-card${
+                  fichaFiles.length || hasExistingFicha ? ' abda-upload-card--ready' : ''
+                }`}
+              >
                 <div className="abda-upload-card__label">
-                  {fichaFiles.length ? <CheckCircleFilled /> : null}
+                  {fichaFiles.length || hasExistingFicha ? <CheckCircleFilled /> : null}
                   Ficha de Cadastro (assinada)
+                  {isEdit && hasExistingFicha && !fichaFiles.length ? ' — já anexada' : ''}
                 </div>
                 <Upload.Dragger
                   multiple={false}
@@ -535,11 +690,16 @@ export function StudentCreatePage() {
             </Col>
             <Col xs={24} md={12}>
               <div
-                className={`abda-upload-card${prontuarioFiles.length ? ' abda-upload-card--ready' : ''}`}
+                className={`abda-upload-card${
+                  prontuarioFiles.length || hasExistingProntuario ? ' abda-upload-card--ready' : ''
+                }`}
               >
                 <div className="abda-upload-card__label">
-                  {prontuarioFiles.length ? <CheckCircleFilled /> : null}
+                  {prontuarioFiles.length || hasExistingProntuario ? <CheckCircleFilled /> : null}
                   Prontuário de Identificação (assinado)
+                  {isEdit && hasExistingProntuario && !prontuarioFiles.length
+                    ? ' — já anexado'
+                    : ''}
                 </div>
                 <Upload.Dragger
                   multiple={false}
@@ -671,7 +831,7 @@ export function StudentCreatePage() {
               Cancelar
             </Button>
             <Button type="primary" htmlType="submit" loading={saving} size="large">
-              Salvar ficha e autorizar estudo
+              {isEdit ? 'Salvar alterações' : 'Salvar ficha e autorizar estudo'}
             </Button>
           </Space>
         </div>

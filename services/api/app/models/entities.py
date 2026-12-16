@@ -22,12 +22,15 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.enums import (
     AttendanceStatus,
+    CalendarBreakKind,
     ConsentSignerRole,
+    EnrollmentEndReason,
     EnrollmentStatus,
     MessageJobStatus,
     NoticeSegment,
     Role,
     SchoolShift,
+    SessionStatus,
     StudentDocumentKind,
 )
 
@@ -128,6 +131,7 @@ class Student(Base):
     signer_full_name: Mapped[str | None] = mapped_column(String)
     institute_representative_name: Mapped[str | None] = mapped_column(String)
     notes: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
@@ -139,9 +143,7 @@ class Student(Base):
     )
 
     enrollments: Mapped[list["Enrollment"]] = relationship(back_populates="student")
-    documents: Mapped[list["StudentDocument"]] = relationship(
-        back_populates="student", cascade="all, delete-orphan"
-    )
+    documents: Mapped[list["StudentDocument"]] = relationship(back_populates="student")
 
 
 class StudentDocument(Base):
@@ -155,7 +157,7 @@ class StudentDocument(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     student_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
     kind: Mapped[StudentDocumentKind] = mapped_column(
         Enum(
@@ -195,7 +197,9 @@ class ClassGroup(Base):
     instrument_or_subject: Mapped[str | None] = mapped_column(String)
     weekday: Mapped[int | None] = mapped_column(Integer)
     starts_at_local: Mapped[str | None] = mapped_column(String)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
@@ -220,10 +224,10 @@ class Enrollment(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     class_group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("class_groups.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("class_groups.id", ondelete="RESTRICT"), nullable=False
     )
     student_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[EnrollmentStatus] = mapped_column(
         Enum(EnrollmentStatus, name="EnrollmentStatus", create_constraint=False, create_type=False),
@@ -232,6 +236,15 @@ class Enrollment(Base):
     )
     enrolled_at: Mapped[date] = mapped_column(Date, nullable=False)
     ended_at: Mapped[date | None] = mapped_column(Date)
+    end_reason: Mapped[EnrollmentEndReason | None] = mapped_column(
+        Enum(
+            EnrollmentEndReason,
+            name="EnrollmentEndReason",
+            create_constraint=False,
+            create_type=False,
+        )
+    )
+    end_reason_notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -248,15 +261,26 @@ class AttendanceSession(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     class_group_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("class_groups.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("class_groups.id", ondelete="RESTRICT"), nullable=False
     )
     session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[SessionStatus] = mapped_column(
+        Enum(SessionStatus, name="SessionStatus", create_constraint=False, create_type=False),
+        default=SessionStatus.HELD,
+        nullable=False,
+    )
+    status_reason: Mapped[str | None] = mapped_column(String)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer)
+    content: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
     class_group: Mapped[ClassGroup] = relationship(back_populates="attendance_sessions")
@@ -273,10 +297,10 @@ class AttendanceRecord(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("attendance_sessions.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("attendance_sessions.id", ondelete="RESTRICT"), nullable=False
     )
     student_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[AttendanceStatus] = mapped_column(
         Enum(AttendanceStatus, name="AttendanceStatus", create_constraint=False, create_type=False),
@@ -296,7 +320,7 @@ class Assessment(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
     student_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
     teacher_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("teachers.id"), nullable=False
@@ -381,4 +405,38 @@ class AuditLog(Base):
     meta: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CalendarBreak(Base):
+    """Pausa de serviço/turma (não é recesso geral da ONG).
+
+    Vinculada a uma turma quando `class_group_id` está preenchido; se nulo,
+    aplica-se a todos os serviços (uso excepcional).
+    """
+
+    __tablename__ = "calendar_breaks"
+    __table_args__ = (Index("ix_calendar_breaks_dates", "start_date", "end_date"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=_uuid)
+    kind: Mapped[CalendarBreakKind] = mapped_column(
+        Enum(CalendarBreakKind, name="CalendarBreakKind", create_constraint=False, create_type=False),
+        nullable=False,
+        default=CalendarBreakKind.SERVICE_PAUSE,
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    class_group_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("class_groups.id", ondelete="CASCADE")
+    )
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

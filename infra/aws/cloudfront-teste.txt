@@ -1,0 +1,12 @@
+# CloudFront — teste Musicalizar Instituto Abda
+# Criado em 2026-03-15 (conta 486907472776)
+
+DistributionId: E2GEPCW3NJ2FYC
+URL: https://d3bo6cultyqq09.cloudfront.net
+Origin: 52.67.217.218.sslip.io → EC2 EIP 52.67.217.218
+PriceClass: PriceClass_100
+Cache: CachingDisabled (adequado a SPA+API em teste)
+
+Acesso:
+  https://d3bo6cultyqq09.cloudfront.net
+  coord@musicalizar.abda / Coord123!

@@ -5,7 +5,7 @@ type Props = {
   height?: number;
 };
 
-export function BrandMark({ variant = 'navy', height = 36 }: Props) {
+export function BrandMark({ variant = 'navy', height = 49 }: Props) {
   const src =
     variant === 'white' ? '/branding/abda_logo_white.png' : '/branding/abda_logo.png';
   return (
@@ -29,12 +29,11 @@ export function ProductWordmark({ light = false }: { light?: boolean }) {
   return (
     <div>
       <div
-        className="abda-display"
+        className="abda-accent"
         style={{
           color: light ? ABDA.secondary : ABDA.primary,
-          fontWeight: 700,
-          fontSize: 22,
-          lineHeight: 1.15,
+          fontSize: 34,
+          lineHeight: 1.05,
         }}
       >
         Musicalizar
@@ -43,9 +42,10 @@ export function ProductWordmark({ light = false }: { light?: boolean }) {
         style={{
           color: light ? 'rgba(255,255,255,0.72)' : ABDA.muted,
           fontSize: 13,
-          fontWeight: 500,
-          letterSpacing: '0.04em',
+          fontWeight: 600,
+          letterSpacing: '0.06em',
           textTransform: 'uppercase',
+          fontFamily: 'var(--font-display)',
         }}
       >
         Instituto Abda

@@ -50,18 +50,18 @@ export function LoginPage() {
           }}
         />
         <div style={{ position: 'relative', zIndex: 1 }}>
-          <BrandMark variant="white" height={44} />
+          <BrandMark variant="white" height={59} />
         </div>
         <div style={{ position: 'relative', zIndex: 1, maxWidth: 480 }}>
           <ProductWordmark light />
           <Typography.Title
             level={1}
-            className="abda-display"
+            className="abda-serif"
             style={{
               color: '#fff',
               fontWeight: 700,
-              fontSize: 'clamp(2rem, 4vw, 3rem)',
-              lineHeight: 1.15,
+              fontSize: 'clamp(1.75rem, 3.6vw, 2.6rem)',
+              lineHeight: 1.2,
               margin: '20px 0 12px',
             }}
           >
@@ -108,10 +108,6 @@ export function LoginPage() {
           <Form
             layout="vertical"
             requiredMark={false}
-            initialValues={{
-              email: 'coord@musicalizar.abda',
-              password: 'Coord123!',
-            }}
             onFinish={async (values: { email: string; password: string }) => {
               setLoading(true);
               setError(null);

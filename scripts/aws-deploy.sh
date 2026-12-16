@@ -129,7 +129,7 @@ cmd_bootstrap() {
     scp -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" \
       "$ROOT/scripts/aws-host-bootstrap.sh" "ec2-user@${ip}:/tmp/aws-host-bootstrap.sh"
     ssh -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" "ec2-user@${ip}" \
-      "sudo bash /tmp/aws-host-bootstrap.sh '${bucket}' '${AWS_REGION}' '${jwt}' '${pgpass}'"
+      "sudo bash /tmp/aws-host-bootstrap.sh '${bucket}' '${AWS_REGION}' '${jwt}' '${pgpass}' '${RUN_SEED:-true}'"
   else
     echo "Sem SSH_KEY — use SSM SendCommand"
     aws ssm send-command \

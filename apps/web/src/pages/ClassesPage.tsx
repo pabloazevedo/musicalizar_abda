@@ -1,5 +1,6 @@
 import { ReadOutlined } from '@ant-design/icons';
 import {
+  Alert,
   Button,
   DatePicker,
   Form,
@@ -13,7 +14,7 @@ import {
   Tag,
   message,
 } from 'antd';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
@@ -26,6 +27,20 @@ const ATT_OPTS = [
   { value: 'ABSENT', label: 'Falta' },
   { value: 'LATE', label: 'Atraso' },
   { value: 'EXCUSED', label: 'Justificada' },
+];
+
+const SESSION_OPTS = [
+  { value: 'HELD', label: 'Realizada' },
+  { value: 'CANCELLED', label: 'Cancelada' },
+  { value: 'HOLIDAY', label: 'Feriado / pausa' },
+  { value: 'MAKEUP', label: 'Reposição' },
+];
+
+const END_REASON_OPTS = [
+  { value: 'COMPLETED', label: 'Conclusão' },
+  { value: 'DROPPED', label: 'Desistência / evasão' },
+  { value: 'TRANSFERRED', label: 'Transferência' },
+  { value: 'OTHER', label: 'Outro' },
 ];
 
 export function ClassesPage() {
@@ -143,6 +158,52 @@ export function ClassesPage() {
                                 <Tag color={s === 'ACTIVE' ? 'success' : 'default'}>{s}</Tag>
                               ),
                             },
+                            {
+                              title: 'Motivo saída',
+                              dataIndex: 'endReason',
+                              render: (v: string | null) => v ?? '—',
+                            },
+                            {
+                              title: '',
+                              width: 140,
+                              render: (_, r) =>
+                                r.status === 'ACTIVE' ? (
+                                  <Button
+                                    size="small"
+                                    onClick={() => {
+                                      let reason = 'DROPPED';
+                                      Modal.confirm({
+                                        title: 'Encerrar matrícula',
+                                        content: (
+                                          <Select
+                                            style={{ width: '100%', marginTop: 12 }}
+                                            defaultValue="DROPPED"
+                                            options={END_REASON_OPTS}
+                                            onChange={(v) => {
+                                              reason = v;
+                                            }}
+                                          />
+                                        ),
+                                        onOk: async () => {
+                                          try {
+                                            await api.updateEnrollment(String(r.id), {
+                                              status: 'ENDED',
+                                              endedAt: dayjs().format('YYYY-MM-DD'),
+                                              endReason: reason,
+                                            });
+                                            message.success('Matrícula encerrada');
+                                            if (selectedId) await loadDetail(selectedId);
+                                          } catch (e) {
+                                            message.error(e instanceof Error ? e.message : 'Erro');
+                                          }
+                                        },
+                                      });
+                                    }}
+                                  >
+                                    Encerrar
+                                  </Button>
+                                ) : null,
+                            },
                           ]}
                         />
                         {candidates.length > 0 && (
@@ -179,6 +240,11 @@ export function ClassesPage() {
                       <AttendancePanel
                         classGroupId={selectedId!}
                         enrollments={activeEns}
+                        defaultDuration={
+                          typeof selected.durationMinutes === 'number'
+                            ? selected.durationMinutes
+                            : 60
+                        }
                       />
                     ),
                   },
@@ -209,15 +275,20 @@ export function ClassesPage() {
         <Form
           layout="vertical"
           requiredMark={false}
+          initialValues={{ durationMinutes: 60 }}
           onFinish={async (v: {
             name: string;
             instrumentOrSubject?: string;
             teacherId?: string;
+            durationMinutes?: number;
+            startsAtLocal?: string;
           }) => {
             try {
               const payload: Row = {
                 name: v.name,
                 instrumentOrSubject: v.instrumentOrSubject || null,
+                durationMinutes: v.durationMinutes ?? 60,
+                startsAtLocal: v.startsAtLocal || null,
               };
               if (v.teacherId) payload.teacherId = v.teacherId;
               const created = await api.createClassGroup(payload);
@@ -235,6 +306,16 @@ export function ClassesPage() {
           </Form.Item>
           <Form.Item name="instrumentOrSubject" label="Instrumento / matéria">
             <Input placeholder="Ex.: Violão" />
+          </Form.Item>
+          <Form.Item name="startsAtLocal" label="Horário de início">
+            <Input placeholder="Ex.: 14:00" />
+          </Form.Item>
+          <Form.Item
+            name="durationMinutes"
+            label="Duração (minutos)"
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={15} max={480} style={{ width: '100%' }} />
           </Form.Item>
           {api.isStaff && (
             <Form.Item name="teacherId" label="Professor responsável">
@@ -260,14 +341,25 @@ export function ClassesPage() {
 function AttendancePanel({
   classGroupId,
   enrollments,
+  defaultDuration,
 }: {
   classGroupId: string;
   enrollments: Row[];
+  defaultDuration: number;
 }) {
   const [sessionDate, setSessionDate] = useState(dayjs());
+  const [sessionStatus, setSessionStatus] = useState('HELD');
+  const [statusReason, setStatusReason] = useState('');
+  const [content, setContent] = useState('');
   const [notes, setNotes] = useState('');
+  const [duration, setDuration] = useState(defaultDuration);
   const [statusMap, setStatusMap] = useState<Record<string, string>>({});
   const [noteMap, setNoteMap] = useState<Record<string, string>>({});
+  const [dayHint, setDayHint] = useState<Row | null>(null);
+
+  useEffect(() => {
+    setDuration(defaultDuration);
+  }, [defaultDuration]);
 
   useEffect(() => {
     const init: Record<string, string> = {};
@@ -275,7 +367,34 @@ function AttendancePanel({
     setStatusMap(init);
   }, [enrollments]);
 
-  if (!enrollments.length) {
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const info = await api.calendarDay(sessionDate.format('YYYY-MM-DD'), classGroupId);
+        if (cancelled) return;
+        setDayHint(info);
+        if (!info.isSchoolDay) {
+          const holidayOrPause = Boolean(info.isHoliday || info.isRecess);
+          if (holidayOrPause && sessionStatus === 'HELD') {
+            setSessionStatus('HOLIDAY');
+            const marks = (info.marks as Row[] | undefined) ?? [];
+            const label =
+              marks.map((m) => String(m.name)).filter(Boolean).join(' · ') ||
+              String(info.label ?? 'Dia não letivo');
+            setStatusReason((prev) => prev || label);
+          }
+        }
+      } catch {
+        if (!cancelled) setDayHint(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionDate, classGroupId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!enrollments.length && sessionStatus === 'HELD') {
     return (
       <EmptyState
         title="Sem alunos ativos"
@@ -284,69 +403,126 @@ function AttendancePanel({
     );
   }
 
+  const onDateChange = (d: Dayjs | null) => {
+    if (!d) return;
+    setSessionDate(d);
+    setSessionStatus('HELD');
+    setStatusReason('');
+  };
+
   return (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
       <Space wrap>
-        <DatePicker value={sessionDate} onChange={(d) => d && setSessionDate(d)} />
-        <Input.TextArea
-          rows={2}
-          style={{ minWidth: 260 }}
-          placeholder="Observações da aula (opcional)"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+        <DatePicker value={sessionDate} onChange={onDateChange} />
+        <Select
+          style={{ width: 160 }}
+          options={SESSION_OPTS}
+          value={sessionStatus}
+          onChange={setSessionStatus}
+        />
+        <InputNumber
+          min={15}
+          max={480}
+          value={duration}
+          onChange={(v) => setDuration(typeof v === 'number' ? v : defaultDuration)}
+          addonAfter="min"
         />
       </Space>
-      <Table
-        size="middle"
-        rowKey={(r) => String(r.studentId)}
-        dataSource={enrollments}
-        pagination={false}
-        columns={[
-          {
-            title: 'Aluno',
-            render: (_, r) =>
-              String((r.student as Row | undefined)?.fullName ?? r.studentId),
-          },
-          {
-            title: 'Presença',
-            width: 160,
-            render: (_, r) => (
-              <Select
-                style={{ width: 140 }}
-                options={ATT_OPTS}
-                value={statusMap[String(r.studentId)]}
-                onChange={(v) =>
-                  setStatusMap((m) => ({ ...m, [String(r.studentId)]: v }))
-                }
-              />
-            ),
-          },
-          {
-            title: 'Nota individual',
-            render: (_, r) => (
-              <Input
-                placeholder="Opcional"
-                value={noteMap[String(r.studentId)] ?? ''}
-                onChange={(e) =>
-                  setNoteMap((m) => ({ ...m, [String(r.studentId)]: e.target.value }))
-                }
-              />
-            ),
-          },
-        ]}
+      {dayHint && !dayHint.isSchoolDay && (
+        <Alert
+          type={dayHint.isRecess ? 'warning' : 'info'}
+          showIcon
+          message={
+            dayHint.isRecess
+              ? `Pausa de serviço neste dia: ${String(dayHint.label)}`
+              : `Dia não letivo (Osasco/SP): ${String(dayHint.label)}`
+          }
+          description={
+            dayHint.isRecess
+              ? 'A pausa deve constar na lista de presença. Status sugerido: Feriado/pausa.'
+              : 'Fim de semana ou feriado. Status sugerido: Feriado.'
+          }
+        />
+      )}
+      {sessionStatus !== 'HELD' && (
+        <Input
+          placeholder="Motivo (cancelamento / feriado / pausa de serviço / reposição)"
+          value={statusReason}
+          onChange={(e) => setStatusReason(e.target.value)}
+        />
+      )}
+      <Input.TextArea
+        rows={2}
+        placeholder="Conteúdo / atividade desenvolvida"
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
       />
+      <Input.TextArea
+        rows={2}
+        placeholder="Observações da aula (opcional)"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
+      {sessionStatus === 'HELD' && (
+        <Table
+          size="middle"
+          rowKey={(r) => String(r.studentId)}
+          dataSource={enrollments}
+          pagination={false}
+          columns={[
+            {
+              title: 'Aluno',
+              render: (_, r) =>
+                String((r.student as Row | undefined)?.fullName ?? r.studentId),
+            },
+            {
+              title: 'Presença',
+              width: 160,
+              render: (_, r) => (
+                <Select
+                  style={{ width: 140 }}
+                  options={ATT_OPTS}
+                  value={statusMap[String(r.studentId)]}
+                  onChange={(v) =>
+                    setStatusMap((m) => ({ ...m, [String(r.studentId)]: v }))
+                  }
+                />
+              ),
+            },
+            {
+              title: 'Nota individual',
+              render: (_, r) => (
+                <Input
+                  placeholder="Opcional"
+                  value={noteMap[String(r.studentId)] ?? ''}
+                  onChange={(e) =>
+                    setNoteMap((m) => ({ ...m, [String(r.studentId)]: e.target.value }))
+                  }
+                />
+              ),
+            },
+          ]}
+        />
+      )}
       <Button
         type="primary"
         onClick={async () => {
           try {
             await api.createAttendance(classGroupId, {
               sessionDate: sessionDate.format('YYYY-MM-DD'),
+              status: sessionStatus,
+              statusReason: statusReason || null,
+              content: content || null,
               notes: notes || null,
-              records: enrollments.map((e) => ({
-                studentId: e.studentId,
-                status: statusMap[String(e.studentId)] ?? 'PRESENT',
-                notes: noteMap[String(e.studentId)] || null,
-              })),
+              durationMinutes: duration,
+              records:
+                sessionStatus === 'HELD'
+                  ? enrollments.map((e) => ({
+                      studentId: e.studentId,
+                      status: statusMap[String(e.studentId)] ?? 'PRESENT',
+                      notes: noteMap[String(e.studentId)] || null,
+                    }))
+                  : [],
             });
             message.success('Chamada salva');
           } catch (e) {

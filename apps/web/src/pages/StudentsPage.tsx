@@ -1,5 +1,5 @@
-import { PlusOutlined, TeamOutlined } from '@ant-design/icons';
-import { Button, Table, Tag, message } from 'antd';
+import { EditOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
+import { Button, Space, Table, Tag, message } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -92,6 +92,22 @@ export function StudentsPage() {
                       Sem opt-in
                     </Tag>
                   ),
+              },
+              {
+                title: '',
+                key: 'actions',
+                width: 110,
+                render: (_, r) => (
+                  <Space>
+                    <Button
+                      type="link"
+                      icon={<EditOutlined />}
+                      onClick={() => navigate(`/alunos/${String(r.id)}/editar`)}
+                    >
+                      Editar
+                    </Button>
+                  </Space>
+                ),
               },
             ]}
           />

@@ -1,11 +1,17 @@
 # Prestação de contas contínua — alunos, aulas e professores
 
-**Documento de produto · v1.0 · dez/2026**  
+**Documento de produto · v1.2 · 14/dez/2026**  
 **Escopo:** alunos (beneficiários), turmas/aulas, professores/equipe, frequência e perfil do público atendido.  
 **Fora do escopo:** financeiro, orçamento, notas fiscais, pagamentos.  
 **Público:** engenharia, produto e coordenação da ONG.
 
-Análise multiagente: inventário do sistema atual + requisitos típicos de OSC no Brasil (MROSC, LGPD, ECA) + roadmap do que pode ser feito.
+| Entrega | Status |
+|---|---|
+| **Onda 1** (evidência + exports + menu Prestação de contas) | **Implementada** |
+| Edição de aluno (ficha completa na UI) | **Implementada** |
+| Onda 2 / Onda 3 | Pendente |
+
+Análise multiagente original + implementação alinhada à API FastAPI e ao app web.
 
 ---
 
@@ -37,65 +43,102 @@ Análise multiagente: inventário do sistema atual + requisitos típicos de OSC 
 
 ## 2. O que o sistema já permite hoje
 
-Base: API FastAPI (`services/api/app/models/entities.py`).
+Base: API FastAPI (`services/api/app/`) + web (`apps/web`).
 
-| Necessidade | Suporte | Onde | Limitação |
+### 2.1 Cadastro e operação pedagógica
+
+| Necessidade | Suporte | Onde | Limitação restante |
 |---|---|---|---|
 | Identificar beneficiário | Sim | `Student`: nome, CPF, RG, nascimento, contatos, endereço | Sem gênero, raça/cor, PcD |
+| **Criar e editar aluno** | Sim | UI `/alunos/novo` e `/alunos/:id/editar`; `POST/PATCH /students` | — |
 | Responsável legal | Sim | `guardian_*` | Um responsável |
 | Consentimento LGPD + matrícula | Sim | `lgpd_consent`, `enrollment_consent`, `consent_*` | Sem uso de imagem; sem versão/revogação do termo |
-| Ficha e prontuário social | Sim | `StudentDocument` (`REGISTRATION_FORM`, `SOCIAL_RECORD`) | Um arquivo por tipo; substituição sem histórico |
-| Turma + professor | Sim | `ClassGroup` | Sem duração, local/núcleo, vagas, vigência; um dia/horário |
-| Matrícula | Sim | `Enrollment` ACTIVE/PAUSED/ENDED | Sem motivo de desligamento; sem vínculo a parceria |
-| Frequência | Sim | Sessão + registro PRESENT/ABSENT/LATE/EXCUSED | Sem status da aula, duração, conteúdo estruturado, professor efetivo |
-| Consulta por período | Parcial | `GET .../attendance-sessions?from&to` | Só JSON; sem PDF/CSV consolidado |
+| Ficha e prontuário social | Sim | `StudentDocument`; upload/substituição na ficha | Um arquivo por tipo; sem versionamento/hash |
+| Turma + professor | Sim | `ClassGroup` + `duration_minutes`, horário | Sem local/núcleo, vagas, vigência; um dia/horário |
+| Matrícula | Sim | `Enrollment` + **`end_reason`** ao encerrar | Sem vínculo a parceria |
+| Frequência | Sim | Sessão com **status** (HELD/CANCELLED/HOLIDAY/MAKEUP), **content**, **duration**; registros P/F/A/J | Sem professor efetivo (substituto); sem fechamento de período |
+| Elegibilidade da chamada | Sim | Matrícula vigente **na data da aula** (não só ACTIVE agora) | — |
 | Equipe docente | Parcial | `Teacher` + `User` | Sem função/vínculo/formação/certidões; só quem tem login |
-| Auditoria | Parcial | `AuditLog` (escrita) | **Não cobre** chamada, matrícula nem edição de aluno |
 
-**Síntese:** a matéria-prima existe (quem, turma, dia, presença). **Falta produzir artefatos** de prestação de contas e blindar a evidência contra exclusão/sobrescrita sem rastro.
+### 2.2 Prestação de contas (Onda 1)
+
+Menu web: **Prestação de contas** (`/prestacao-contas`).
+
+| Artefato | Endpoint | UI |
+|---|---|---|
+| Lista de presença mensal (PDF) | `GET /api/v1/accountability/attendance-sheet.pdf?classGroupId&year&month` | Aba Lista de presença |
+| Frequência (CSV) | `GET /api/v1/accountability/attendance.csv?from&to&classGroupId?` | Aba Frequência CSV |
+| Diário de classe (PDF) | `GET /api/v1/accountability/class-diary.pdf?classGroupId&year&month` | Aba Diário de classe |
+| Público atendido (JSON/CSV/PDF) | `GET /api/v1/accountability/served-public?from&to&format=` | Aba Público atendido |
+
+Critério de **atendido** no relatório de público: ≥ 1 presença (PRESENT ou LATE) em aula com status **HELD**.
+
+PDF da lista inclui: cabeçalho ONG/turma/professor/mês; grade aluno × datas (P/F/A/J); totais e %; aulas canceladas; campos de assinatura; emissor + **hash SHA-256** (`X-Document-SHA256`).
+
+### 2.3 Proteção de evidência e auditoria
+
+| Controle | Status |
+|---|---|
+| FKs de matrícula/presença/documentos/avaliações em **RESTRICT** (não apaga histórico em cascata) | Feito (`bootstrap_db` + modelo) |
+| `archived_at` em aluno e turma | Feito (campo; fluxo de UI de arquivamento ainda limitado) |
+| Auditoria de chamada (`attendance.create` / `attendance.update` com before/after) | Feito |
+| Auditoria de matrícula (`enrollment.create` / `enrollment.update`) | Feito |
+| Auditoria de emissão de relatórios | Feito |
+| Auditoria de edição de aluno (`student.update`) | Feito |
+| Fechamento mensal de período (lock) | Pendente (Onda 2) |
+| API de consulta/export do `AuditLog` | Pendente |
+
+**Síntese:** a Onda 1 entrega a **matéria-prima operacional** e os **artefatos básicos** de prestação de contas. Ainda faltam parceria/metas, perfil sociodemográfico sensível com ACL, certidões da equipe e fechamento formal de período.
 
 ---
 
-## 3. Lacunas críticas (MUST)
+## 3. Lacunas críticas (MUST) — atualizado pós-Onda 1
 
-| # | Lacuna | Severidade |
-|---|---|---|
-| G1 | Sem relatório/export PDF ou CSV | Crítica |
-| G2 | Sem entidade Parceria/Instrumento nem Meta (previsto × realizado) | Crítica |
-| G3 | Risco de perda por `CASCADE` (apagar aluno/turma some histórico) | Crítica |
-| G4 | Upsert de presença sem histórico/auditoria; sem fechamento de período | Crítica |
-| G5 | Sem certidões de antecedentes da equipe (Lei 14.811) | Crítica se recurso público |
-| G6 | Carga horária incalculável (sem duração) | Alta |
-| G7 | Perfil do público incompleto (gênero, raça/cor, PcD) | Alta |
-| G8 | Aula sem status (realizada/cancelada/reposição) | Alta |
-| G9 | Equipe = só professores com login | Alta |
-| G10 | Conteúdo da aula só em `notes` livre | Alta |
-| G11 | Sem consentimento de uso de imagem | Alta |
-| G12 | Auditoria parcial | Alta |
-| G13 | Sem motivo de desligamento | Média |
-| G14 | Sem local/núcleo na turma | Média |
+| # | Lacuna | Severidade | Status |
+|---|---|---|---|
+| G1 | Sem relatório/export PDF ou CSV | Crítica | **Resolvida** (Onda 1) |
+| G2 | Sem entidade Parceria/Instrumento nem Meta (previsto × realizado) | Crítica | Aberta (Onda 2) |
+| G3 | Risco de perda por `CASCADE` | Crítica | **Mitigada** (RESTRICT + `archived_at`) |
+| G4 | Upsert de presença sem histórico/auditoria; sem fechamento de período | Crítica | **Parcial** — auditoria ok; fechamento ainda falta |
+| G5 | Sem certidões de antecedentes da equipe (Lei 14.811) | Crítica se recurso público | Aberta (Onda 2) |
+| G6 | Carga horária incalculável | Alta | **Resolvida** (`duration_minutes` turma/sessão) |
+| G7 | Perfil do público incompleto (gênero, raça/cor, PcD) | Alta | Aberta (Onda 2; exige ACL antes) |
+| G8 | Aula sem status | Alta | **Resolvida** (`SessionStatus`) |
+| G9 | Equipe = só professores com login | Alta | Aberta (Onda 2) |
+| G10 | Conteúdo da aula só em `notes` | Alta | **Resolvida** (campo `content`) |
+| G11 | Sem consentimento de uso de imagem | Alta | Aberta (Onda 2) |
+| G12 | Auditoria parcial | Alta | **Parcial** — cobre chamada, matrícula, aluno, exports; sem API de leitura |
+| G13 | Sem motivo de desligamento | Média | **Resolvida** (`end_reason`) |
+| G14 | Sem local/núcleo na turma | Média | Aberta |
 
 ---
 
-## 4. O que pode ser feito — roadmap
+## 4. Roadmap
 
-### Onda 1 — Rápido (~2–4 semanas): proteger evidência + emitir lista
+### Onda 1 — Implementada
 
-| Item | Benefício | Artefato |
+| Item | Status | Onde / notas |
 |---|---|---|
-| 1.1 Soft-delete / RESTRICT nas FKs de presença e documentos | Guarda de 10 anos | Política de arquivamento |
-| 1.2 Auditoria before/after em chamada e matrícula | Quem lançou o quê | Trilha consultável |
-| 1.3 Elegibilidade por “matriculado na **data da aula**” | Correção retroativa válida | — |
-| 1.4 Duração da aula (turma + override na sessão) | Horas-aula / horas-aluno | Coluna de carga horária |
-| 1.5 Status da aula (realizada/cancelada/feriado/reposição) | Previstas × realizadas | Motivos no relatório |
-| 1.6 Conteúdo/atividade estruturado | Diário de classe | Diário mensal |
-| 1.7 Motivo de desligamento | Evasão com causas | — |
-| 1.8 Export CSV de frequência | Pedidos ad hoc | `frequencia_{periodo}.csv` |
-| 1.9 **PDF lista de presença mensal por turma** | Principal meio de verificação | `lista_presenca_{turma}_{AAAA-MM}.pdf` |
-| 1.10 Público atendido (únicos, idade, bairro, turma) | “Quantos e quem” | PDF/CSV do período |
-| 1.11 Diário de classe mensal PDF | Execução do objeto | `diario_{turma}_{AAAA-MM}.pdf` |
+| 1.1 Soft-delete / RESTRICT | Feito | `entities.py`, `scripts/bootstrap_db.py` |
+| 1.2 Auditoria chamada e matrícula | Feito | `class_groups.py` + `audit.py` |
+| 1.3 Elegibilidade por data da aula | Feito | `enrollment_eligibility.py` |
+| 1.4 Duração da aula | Feito | Turma + override na sessão; UI na chamada |
+| 1.5 Status da aula | Feito | HELD / CANCELLED / HOLIDAY / MAKEUP |
+| 1.6 Conteúdo/atividade | Feito | `AttendanceSession.content` |
+| 1.7 Motivo de desligamento | Feito | `end_reason` + UI “Encerrar” na turma |
+| 1.8 Export CSV frequência | Feito | `/accountability/attendance.csv` |
+| 1.9 PDF lista de presença | Feito | `/accountability/attendance-sheet.pdf` |
+| 1.10 Público atendido | Feito | `/accountability/served-public` |
+| 1.11 Diário de classe PDF | Feito | `/accountability/class-diary.pdf` |
+| Menu Prestação de contas | Feito | `apps/web` → `/prestacao-contas` |
+| Testes | Feito | `tests/integration/test_accountability_onda1.py` (+ cadastro/unit) |
 
-**PDF da lista (mínimo):** cabeçalho ONG + turma + professor + mês; grade aluno × datas (P/F/A/J); totais e %; aulas canceladas no rodapé; assinaturas; data/hora/usuário/hash da emissão.
+### Complemento operacional (fora do roadmap original, já feito)
+
+| Item | Status |
+|---|---|
+| Editar aluno na UI (ficha completa + docs) | Feito — `/alunos/:id/editar` |
+| `PATCH /students/{id}` com auditoria | Feito |
 
 ### Onda 2 — Médio (~1–2 meses): previsto × realizado + equipe
 
@@ -113,6 +156,7 @@ Base: API FastAPI (`services/api/app/models/entities.py`).
 | 2.11 Anexos por aula (com bloqueio se sem consentimento) | Meio de verificação | Galeria por mês |
 | 2.12 Alertas de evasão (ex.: 3 faltas seguidas) | Busca ativa | Lista semanal |
 | 2.13–2.14 Múltiplos horários + calendário previsto | Previstas × realizadas | Calendário da turma |
+| Calendário Osasco + pausas por serviço (~15 dias) | Dias não letivos na lista PDF / chamada | **Parcial** — ver `docs/ong/calendario-letivo-osasco.md` |
 
 ### Onda 3 — Avançado: pacote de prestação e governança
 
@@ -127,11 +171,11 @@ Base: API FastAPI (`services/api/app/models/entities.py`).
 | 3.7 Transparência ativa (agregados públicos) | Página/PDF público |
 | 3.8 Export no formato do concedente | Exportadores |
 
-**Ordem crítica:** `1.1 → 1.2` antes de emitir PDFs oficiais; `2.7` antes de `2.6` (não coletar sensível sem ACL).
+**Ordem crítica restante:** `2.7` antes de `2.6` (não coletar sensível sem ACL); `2.5` antes de tratar PDFs como “fechados oficiais”.
 
 ---
 
-## 5. Dados a coletar (alinhado ao que já existe)
+## 5. Dados a coletar (alinhado ao código atual)
 
 Legenda: **MUST** / **COND** / **NICE** · ✅ existe · ⚠️ parcial · ❌ falta · 🔒 sensível
 
@@ -139,14 +183,15 @@ Legenda: **MUST** / **COND** / **NICE** · ✅ existe · ⚠️ parcial · ❌ f
 
 | Campo | Class. | Situação |
 |---|---|---|
-| Nome, nascimento, endereço/bairro | MUST | ✅ / ⚠️ nascimento nullable |
+| Nome, nascimento, endereço/bairro | MUST | ✅ (nascimento obrigatório no create) |
 | CPF | COND | ✅ obrigatório (avaliar flexibilizar) |
+| Edição cadastral completa | MUST | ✅ UI + API |
 | Gênero, raça/cor 🔒, PcD 🔒 | MUST* | ❌ |
-| Escola/série, NIS/CadÚnico 🔒 | COND | ⚠️ / ❌ |
+| Escola/série, NIS/CadÚnico 🔒 | COND | ⚠️ turno escolar / ❌ NIS |
 | Ficha + prontuário | MUST / COND | ✅ |
 | LGPD + matrícula | MUST | ✅ (falta versão/revogação) |
 | Uso de imagem | MUST* se fotos | ❌ |
-| Arquivamento (não exclusão) | MUST | ❌ |
+| Arquivamento (não exclusão) | MUST | ⚠️ campo `archived_at`; UI limitada |
 
 ### Responsável
 
@@ -160,19 +205,20 @@ Legenda: **MUST** / **COND** / **NICE** · ✅ existe · ⚠️ parcial · ❌ f
 | Campo | Class. | Situação |
 |---|---|---|
 | Nome, instrumento, professor | MUST | ✅ |
-| Dias/horários + duração | MUST | ⚠️ / ❌ |
+| Dias/horários + duração | MUST | ⚠️ um horário · ✅ duração |
 | Local/núcleo, vigência, vagas | MUST* / COND | ❌ |
 | Vínculo a instrumento/parceria | MUST | ❌ |
-| Status da sessão + conteúdo + professor efetivo | MUST | ❌ / ⚠️ notes |
+| Status da sessão + conteúdo | MUST | ✅ |
+| Professor efetivo (substituto) | MUST | ❌ |
 
 ### Frequência
 
 | Campo | Class. | Situação |
 |---|---|---|
 | Status por aluno | MUST | ✅ |
-| Autor/hora/retificação | MUST | ⚠️ parcial |
+| Autor/hora/retificação | MUST | ✅ via `AuditLog` |
 | Fechamento de período | MUST | ❌ |
-| Evidências / assinatura | COND | ❌ |
+| Evidências / assinatura | COND | ❌ (PDF tem campos manuais) |
 
 ### Equipe
 
@@ -189,23 +235,23 @@ Legenda: **MUST** / **COND** / **NICE** · ✅ existe · ⚠️ parcial · ❌ f
 
 Convenções a documentar no rodapé de cada relatório:
 
-- **Atendido:** ≥ 1 presença (P ou atraso) no período — confirmar no instrumento (alguns contam só matrícula).
-- **Aula válida:** status REALIZADA.
+- **Atendido:** ≥ 1 presença (P ou atraso) no período — confirmar no instrumento (alguns contam só matrícula). *Já usado no público atendido.*
+- **Aula válida:** status HELD (realizada).
 - **Frequência:** (P+atraso) / (P+atraso+falta); falta justificada **parametrizável**.
 - Limite “frequência adequada” (ex. 75%): **só se o plano de trabalho definir** — não é regra legal genérica.
 
-| ID | Indicador | Quando |
-|---|---|---|
-| I1 | Beneficiários únicos atendidos | Onda 1 |
-| I2–I4 | Matrículas ativas, ingressos, evasão | Onda 1 (+ motivo) |
-| I5–I6 | Frequência média e % acima do limite | Onda 1 |
-| I7 | Aulas realizadas × previstas | Onda 2 |
-| I8–I9 | Carga horária ofertada e horas-aluno | Onda 1 (+ duração) |
-| I11–I13 | Perfil idade / gênero·raça·PcD / território | Onda 1–2 |
-| I15 | Pontualidade do lançamento (≤48h) | Onda 1 |
-| I16 | Alunos em risco (faltas seguidas) | Onda 2 |
-| I17 | Conformidade de certidões | Onda 2 |
-| I19 | Completude cadastral | Onda 1 |
+| ID | Indicador | Quando | Status |
+|---|---|---|---|
+| I1 | Beneficiários únicos atendidos | Onda 1 | **Disponível** (relatório público) |
+| I2–I4 | Matrículas ativas, ingressos, evasão | Onda 1 (+ motivo) | Dados ok; relatório dedicado ainda manual/CSV |
+| I5–I6 | Frequência média e % acima do limite | Onda 1 | Na lista PDF por aluno; consolidado global pendente |
+| I7 | Aulas realizadas × previstas | Onda 2 | Pendente (calendário previsto) |
+| I8–I9 | Carga horária ofertada e horas-aluno | Onda 1 | **Parcial** (duração na lista/diário) |
+| I11–I13 | Perfil idade / gênero·raça·PcD / território | Onda 1–2 | Idade + bairro ok; resto Onda 2 |
+| I15 | Pontualidade do lançamento (≤48h) | Onda 1 | Dados em audit; painel pendente |
+| I16 | Alunos em risco (faltas seguidas) | Onda 2 | Pendente |
+| I17 | Conformidade de certidões | Onda 2 | Pendente |
+| I19 | Completude cadastral | Onda 1 | Pendente como relatório |
 
 ---
 
@@ -219,10 +265,25 @@ Decisões internas em paralelo: DPO/encarregado; quem vê prontuário e dados se
 
 ---
 
-## 8. Recomendação imediata
+## 8. Próximos passos recomendados
 
-1. Blindar evidência (**1.1** + **1.2**) antes de qualquer PDF “oficial”.  
-2. Entregar **lista de presença mensal** + **CSV** + **público atendido básico** (Onda 1).  
-3. Só então modelar **Instrumento + Metas** e **certidões da equipe** (Onda 2).
+1. **Usar a Onda 1 em produção:** lançar chamada com conteúdo/duração/status; emitir lista PDF + CSV + público atendido pelo menu **Prestação de contas**.
+2. **Validar com a ONG** o modelo da lista contra o que o concedente exige (assinatura, campos, critério de atendido).
+3. **Onda 2 prioritária:** Instrumento + Metas (previsto × realizado), fechamento mensal, ACL + perfil, certidões da equipe (se recurso público).
 
-Agentes usados nesta análise: inventário do código ([explore](6b6a63be-1c6c-46b1-aeef-640082c5f9d7)), requisitos regulatórios ([compliance](f2236362-acfd-42f6-a5b7-efbfce890e38)), síntese de produto ([síntese](bc2d85c7-911c-4b4e-9758-4368c8d6bee8)).
+---
+
+## 9. Referência rápida de código
+
+| Área | Caminhos principais |
+|---|---|
+| Modelo / enums | `services/api/app/models/entities.py`, `enums.py` |
+| Bootstrap DDL Onda 1 | `services/api/scripts/bootstrap_db.py` |
+| Chamada / matrícula | `services/api/app/routers/class_groups.py` |
+| Relatórios | `services/api/app/routers/accountability.py`, `services/api/app/services/accountability_reports.py` |
+| Alunos (CRUD) | `services/api/app/routers/students.py` |
+| UI Prestação de contas | `apps/web/src/pages/AccountabilityPage.tsx`, menu em `AppShell.tsx` |
+| UI editar aluno | `apps/web/src/pages/StudentCreatePage.tsx` (`/alunos/:id/editar`), `StudentsPage.tsx` |
+| Testes | `services/api/tests/integration/test_accountability_onda1.py` |
+
+Agentes da análise inicial: inventário ([explore](6b6a63be-1c6c-46b1-aeef-640082c5f9d7)), requisitos regulatórios ([compliance](f2236362-acfd-42f6-a5b7-efbfce890e38)), síntese de produto ([síntese](bc2d85c7-911c-4b4e-9758-4368c8d6bee8)).

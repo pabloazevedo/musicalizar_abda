@@ -20,6 +20,24 @@ class AttendanceStatus(str, enum.Enum):
     EXCUSED = "EXCUSED"
 
 
+class SessionStatus(str, enum.Enum):
+    """Status da aula (sessão) para previsto × realizado e diário de classe."""
+
+    HELD = "HELD"  # realizada
+    CANCELLED = "CANCELLED"
+    HOLIDAY = "HOLIDAY"
+    MAKEUP = "MAKEUP"  # reposição
+
+
+class EnrollmentEndReason(str, enum.Enum):
+    """Motivo de desligamento / encerramento da matrícula."""
+
+    COMPLETED = "COMPLETED"
+    DROPPED = "DROPPED"
+    TRANSFERRED = "TRANSFERRED"
+    OTHER = "OTHER"
+
+
 class NoticeSegment(str, enum.Enum):
     MY_STUDENTS = "MY_STUDENTS"
     CLASS_GROUP = "CLASS_GROUP"
@@ -53,3 +71,11 @@ class StudentDocumentKind(str, enum.Enum):
 
     REGISTRATION_FORM = "REGISTRATION_FORM"  # Ficha de Cadastro Instituto ABDA
     SOCIAL_RECORD = "SOCIAL_RECORD"  # Prontuário de identificação e acompanhamento social
+
+
+class CalendarBreakKind(str, enum.Enum):
+    """Pausas por serviço (ONG não tem recesso geral) — ex.: ~15 dias em uma turma."""
+
+    SERVICE_PAUSE = "SERVICE_PAUSE"  # pausa do serviço/turma (caso típico)
+    ACTIVITY_SUSPENSION = "ACTIVITY_SUSPENSION"  # suspensão pontual das atividades
+    OTHER = "OTHER"
