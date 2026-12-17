@@ -25,8 +25,9 @@
 
 ## Breaking changes
 
-- Clientes que liam **`cpf` (e outros PII) em `GET /students`** precisam usar **`GET /students/:id`** ou aceitar o payload reduzido da lista.
+- Clientes que liam **`cpf` (e outros PII) em `GET /students`** ou no nested `student` de matrículas precisam usar **`GET /students/:id`** ou aceitar o payload reduzido.
 - Não há hard-delete de avaliações na UI; correção via PATCH.
+- `POST /assessments` (com turma) e `/batch` rejeitam aluno sem matrícula vigente na data.
 
 ## AWS (nota)
 
