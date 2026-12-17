@@ -1,15 +1,16 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.access import assert_class_group_access, assert_student_access
 from app.core.deps import get_current_user
 from app.core.rbac import AuthUser, can_own_class_groups, is_staff
 from app.db.session import get_db
-from app.models import Assessment, Teacher
+from app.models import Assessment, ClassGroup, Enrollment, Teacher
 from app.schemas.common import (
     CreateAssessmentIn,
     CreateAssessmentsBatchIn,
@@ -54,6 +55,34 @@ def _assert_assessment_access(a: Assessment, user: AuthUser, db: Session) -> Non
     raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "No access"})
 
 
+def _assert_student_enrolled_in_class(
+    db: Session,
+    *,
+    student_id: UUID,
+    class_group_id: UUID,
+    assessed_at: date,
+) -> None:
+    rows = db.scalars(
+        select(Enrollment).where(
+            Enrollment.student_id == student_id,
+            Enrollment.class_group_id == class_group_id,
+        )
+    ).all()
+    for e in rows:
+        if e.enrolled_at > assessed_at:
+            continue
+        if e.ended_at is not None and e.ended_at < assessed_at:
+            continue
+        return
+    raise HTTPException(
+        status_code=400,
+        detail={
+            "code": "VALIDATION_ERROR",
+            "message": "Aluno sem matrícula vigente nesta turma na data da avaliação",
+        },
+    )
+
+
 @router.post("", status_code=201)
 def create_assessment(
     dto: CreateAssessmentIn,
@@ -63,6 +92,12 @@ def create_assessment(
     assert_student_access(db, user, dto.studentId)
     if dto.classGroupId:
         assert_class_group_access(db, user, dto.classGroupId)
+        _assert_student_enrolled_in_class(
+            db,
+            student_id=dto.studentId,
+            class_group_id=dto.classGroupId,
+            assessed_at=dto.assessedAt,
+        )
 
     teacher_id = _resolve_teacher_id(dto.teacherId, user, db)
 
@@ -93,6 +128,12 @@ def create_assessments_batch(
     created: list[Assessment] = []
     for item in dto.items:
         assert_student_access(db, user, item.studentId)
+        _assert_student_enrolled_in_class(
+            db,
+            student_id=item.studentId,
+            class_group_id=dto.classGroupId,
+            assessed_at=dto.assessedAt,
+        )
         a = Assessment(
             student_id=item.studentId,
             teacher_id=teacher_id,
@@ -128,8 +169,15 @@ def list_assessments(
     if student_id:
         assert_student_access(db, user, student_id)
         q = q.where(Assessment.student_id == student_id)
-    if not class_group_id and not student_id and not is_staff(user):
-        q = q.where(Assessment.teacher_id == UUID(user.user_id))
+    if not is_staff(user):
+        # Sem turma: só as próprias. Com turma: já validamos acesso à turma.
+        if not class_group_id:
+            q = q.where(
+                or_(
+                    Assessment.teacher_id == UUID(user.user_id),
+                    Assessment.class_group.has(ClassGroup.teacher_id == UUID(user.user_id)),
+                )
+            )
     rows = db.scalars(q).all()
     data = [assessment_public(a) for a in rows]
     return {"data": data, "meta": {"page": 1, "pageSize": len(data), "total": len(data)}}

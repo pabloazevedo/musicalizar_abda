@@ -92,9 +92,9 @@ Coordinator: visível globalmente.
 ### `GET /students` · `GET /students/:id` · `PATCH /students/:id`
 Listagem do teacher = alunos que criou **ou** com enrollment ACTIVE em turmas dele.
 
-**Lista (`GET /students`)** serializa com `for_list=True` (LGPD / shoulder surfing):
-- Inclui `currentClasses[]` (`enrollmentId`, `classGroupId`, `classGroupName`, `status` ACTIVE|PAUSED) e `hasActiveEnrollment` (há ACTIVE em `currentClasses`)
-- **Omite** CPF, RG, e-mail, telefones, endereço, documentos, notas e campos sensíveis de assinatura/representante
+**Lista (`GET /students`)** e nested `student` em **matrículas** usam `for_list=True` (LGPD):
+- Inclui `currentClasses[]` / `hasActiveEnrollment`; mantém `fullName`, `age`, `studyAuthorized`, `whatsappOptIn`, curso
+- **Omite** CPF, RG, e-mail, telefones, endereço, responsável, consentimentos brutos, documentos e notas
 - Detalhe `GET /students/:id` mantém campos completos (UI revela sob demanda na ficha)
 
 ---
@@ -157,9 +157,11 @@ Fluxo: validar ownership da turma → alunos devem estar matriculados ACTIVE →
 Teacher: `teacherId` = self; student deve ser acessível (enrollment).
 
 ### `GET /assessments`
-Query: `studentId` e/ou `classGroupId`. Resposta inclui `studentName`, `classGroupName`, `updatedAt`.
+Query: `studentId` e/ou `classGroupId`. Resposta inclui `studentName`, `classGroupName`, `updatedAt`.  
+Professor (não staff): sem `classGroupId`, só avaliações próprias ou de turmas que ele dono; com `classGroupId`, exige acesso à turma.
 
 ### `POST /assessments/batch`
+Cada item exige matrícula **vigente na data** na turma. Com `classGroupId` em `POST /assessments`, a mesma regra vale.
 ```json
 {
   "classGroupId": "...",

@@ -33,7 +33,7 @@ docker compose -f docker/docker-compose.yml exec api pytest -q
 # Web: http://localhost:8080  API: http://localhost:3000/api/v1
 ```
 
-Seed: `coord@musicalizar.abda` / `Coord123!`
+Seed local: ver tabela de contas no `README.md` (não versionar senhas neste skill).
 
 ## Domínio (UI)
 

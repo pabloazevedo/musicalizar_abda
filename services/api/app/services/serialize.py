@@ -158,6 +158,7 @@ def student_public(s: Student, *, for_list: bool = False) -> dict:
             "cpf",
             "rg",
             "email",
+            "birthDate",
             "phoneE164",
             "altPhoneE164",
             "cep",
@@ -167,14 +168,21 @@ def student_public(s: Student, *, for_list: bool = False) -> dict:
             "addressNeighborhood",
             "addressCity",
             "addressUf",
+            "guardianName",
+            "guardianRelationship",
             "guardianRg",
             "guardianCpf",
             "guardianPhoneE164",
+            "lgpdConsent",
+            "enrollmentConsent",
+            "consentSignerRole",
+            "consentSignedAt",
+            "consentSignedPlace",
             "documents",
             "notes",
             "signerFullName",
             "instituteRepresentativeName",
-            "consentSignedPlace",
+            "createdByUserId",
         ):
             data.pop(key, None)
     return data
@@ -209,7 +217,8 @@ def enrollment_public(e: Enrollment) -> dict:
         "endReason": _v(e.end_reason),
         "endReasonNotes": e.end_reason_notes,
         "createdAt": _v(e.created_at),
-        "student": student_public(e.student) if e.student else None,
+        # Nested student sem PII — a ficha completa fica em GET /students/:id
+        "student": student_public(e.student, for_list=True) if e.student else None,
     }
 
 
