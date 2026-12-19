@@ -20,5 +20,7 @@
 | Usuário | Senha |
 |---------|-------|
 | coord@musicalizar.abda | Coord123! |
-| teacher.a@musicalizar.abda | TeacherA123! |
-| teacher.b@musicalizar.abda | TeacherB123! |
+| pedro@musicalizar.abda | Pedro123! |
+| tiago@musicalizar.abda | Tiago123! |
+| joao@musicalizar.abda | Joao123! |
+| analista@musicalizar.abda | Analyst123! |

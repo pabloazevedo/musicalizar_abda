@@ -26,8 +26,18 @@ docker compose -f docker/docker-compose.yml up --build
 | E-mail | Senha | Papel |
 |--------|-------|-------|
 | coord@musicalizar.abda | Coord123! | Coordenador (+ professor) |
-| teacher.a@musicalizar.abda | TeacherA123! | Professor |
+| pedro@musicalizar.abda | Pedro123! | Professor (Violino Iniciante, Violino Intermediário) |
+| tiago@musicalizar.abda | Tiago123! | Professor (Flauta Doce, Violoncelo) |
+| joao@musicalizar.abda | Joao123! | Professor (Violão, Piano) |
 | analista@musicalizar.abda | Analyst123! | Analista (+ professor) |
+
+Massa de demonstração (`services/api/scripts/seed.py`): 80 alunos em Osasco com CPFs válidos e autorização completa (64 menores com responsável). As matrículas misturam ativas, pausadas e encerradas. O seed é determinístico e idempotente e roda com `RUN_SEED=true`, que vem ligado no compose local e no primeiro bootstrap da AWS.
+
+Para limpar a base local e recriar a massa:
+
+```bash
+docker compose -f docker/docker-compose.yml down -v && docker compose -f docker/docker-compose.yml up -d --build
+```
 
 ## Testes
 
