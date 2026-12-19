@@ -240,21 +240,33 @@ export class ApiClient {
     return this.downloadBlob(`/accountability/attendance.csv?${qs}`, 'frequencia.csv');
   }
 
-  downloadAttendanceSheetPdf(params: { classGroupId: string; year: number; month: number }) {
+  downloadAttendanceSheetPdf(params: {
+    classGroupId: string;
+    year: number;
+    month: number;
+    signed?: boolean;
+  }) {
     const qs = new URLSearchParams({
       classGroupId: params.classGroupId,
       year: String(params.year),
       month: String(params.month),
     });
+    if (params.signed) qs.set('signed', 'true');
     return this.downloadBlob(`/accountability/attendance-sheet.pdf?${qs}`, 'lista_presenca.pdf');
   }
 
-  downloadClassDiaryPdf(params: { classGroupId: string; year: number; month: number }) {
+  downloadClassDiaryPdf(params: {
+    classGroupId: string;
+    year: number;
+    month: number;
+    signed?: boolean;
+  }) {
     const qs = new URLSearchParams({
       classGroupId: params.classGroupId,
       year: String(params.year),
       month: String(params.month),
     });
+    if (params.signed) qs.set('signed', 'true');
     return this.downloadBlob(`/accountability/class-diary.pdf?${qs}`, 'diario.pdf');
   }
 
@@ -339,6 +351,75 @@ export class ApiClient {
   deleteCalendarBreak(id: string) {
     return this.request<void>('DELETE', `/calendar/breaks/${id}`);
   }
+
+  signingStatus() {
+    return this.request<{ data: Json }>('GET', '/accountability/signing-status').then((r) => r.data);
+  }
+
+  indicators(params: { from: string; to: string; classGroupId?: string; threshold?: number }) {
+    const qs = periodQuery(params);
+    if (params.threshold) qs.set('threshold', String(params.threshold));
+    return this.request<{ data: Json }>('GET', `/accountability/indicators?${qs}`).then((r) => r.data);
+  }
+
+  downloadIndicatorsPdf(params: { from: string; to: string; classGroupId?: string; threshold?: number }) {
+    const qs = periodQuery(params);
+    qs.set('format', 'pdf');
+    if (params.threshold) qs.set('threshold', String(params.threshold));
+    return this.downloadBlob(`/accountability/indicators?${qs}`, 'indicadores.pdf');
+  }
+
+  territory(from: string, to: string) {
+    const qs = periodQuery({ from, to });
+    return this.request<{ data: Json }>('GET', `/accountability/territory?${qs}`).then((r) => r.data);
+  }
+
+  downloadTerritoryCsv(from: string, to: string) {
+    const qs = periodQuery({ from, to });
+    qs.set('format', 'csv');
+    return this.downloadBlob(`/accountability/territory?${qs}`, 'territorio.csv');
+  }
+
+  downloadExecutionReport(params: { from: string; to: string; classGroupId?: string }) {
+    return this.downloadBlob(
+      `/accountability/execution-report.docx?${periodQuery(params)}`,
+      'relatorio_execucao.docx',
+    );
+  }
+
+  downloadDeliveryPackage(params: { from: string; to: string; classGroupId?: string }) {
+    return this.downloadBlob(`/accountability/package.zip?${periodQuery(params)}`, 'pacote.zip');
+  }
+
+  retentionReport() {
+    return this.request<{ data: Json }>('GET', '/accountability/retention').then((r) => r.data);
+  }
+
+  downloadRetentionCsv() {
+    return this.downloadBlob('/accountability/retention?format=csv', 'retencao.csv');
+  }
+
+  anonymizeStudents(studentIds: string[], dryRun: boolean) {
+    return this.request<{ data: Json }>('POST', '/accountability/retention/anonymize', {
+      studentIds,
+      dryRun,
+    }).then((r) => r.data);
+  }
+
+  publicTransparency(year?: number) {
+    const suffix = year ? `?year=${year}` : '';
+    return this.request<{ data: Json }>('GET', `/public/transparency${suffix}`).then((r) => r.data);
+  }
+
+  publicTransparencyPdfUrl(year: number) {
+    return `${BASE}/public/transparency?year=${year}&format=pdf`;
+  }
+}
+
+function periodQuery(params: { from: string; to: string; classGroupId?: string }) {
+  const qs = new URLSearchParams({ from: params.from, to: params.to });
+  if (params.classGroupId) qs.set('classGroupId', params.classGroupId);
+  return qs;
 }
 
 export const api = new ApiClient();

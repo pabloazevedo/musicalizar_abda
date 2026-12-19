@@ -10,13 +10,16 @@ import random
 import unicodedata
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import (
+    AttendanceRecord,
+    AttendanceSession,
     AuditLog,
     ClassGroup,
     ConsentSignerRole,
@@ -29,6 +32,8 @@ from app.models import (
     Teacher,
     User,
 )
+from app.models.enums import AttendanceStatus, SessionStatus
+from app.services.academic_calendar import classify_range
 
 SEED_NS = uuid.UUID("5eed0000-abda-4000-8000-000000000000")
 STUDENT_COUNT = 80
@@ -65,6 +70,7 @@ class ClassSeed:
     duration: int
     capacity: int
     size: int
+    weekday: int  # date.weekday(): 0 = segunda
 
 
 TEACHERS = [
@@ -74,13 +80,33 @@ TEACHERS = [
 ]
 
 CLASSES = [
-    ClassSeed("violino-1", "Violino Iniciante", "Violino", "pedro", "14:00", 60, 16, 14),
-    ClassSeed("violino-2", "Violino Intermediário", "Violino", "pedro", "16:00", 60, 16, 13),
-    ClassSeed("flauta", "Flauta Doce", "Flauta", "tiago", "09:00", 50, 16, 14),
-    ClassSeed("cello", "Violoncelo", "Cello", "tiago", "15:00", 60, 14, 12),
-    ClassSeed("violao", "Violão", "Violão", "joao", "18:30", 60, 16, 14),
-    ClassSeed("piano", "Piano", "Piano", "joao", "10:00", 50, 15, 13),
+    ClassSeed("violino-1", "Violino Iniciante", "Violino", "pedro", "14:00", 60, 16, 14, 0),
+    ClassSeed("violino-2", "Violino Intermediário", "Violino", "pedro", "16:00", 60, 16, 13, 2),
+    ClassSeed("flauta", "Flauta Doce", "Flauta", "tiago", "09:00", 50, 16, 14, 1),
+    ClassSeed("cello", "Violoncelo", "Cello", "tiago", "15:00", 60, 14, 12, 3),
+    ClassSeed("violao", "Violão", "Violão", "joao", "18:30", 60, 16, 14, 4),
+    ClassSeed("piano", "Piano", "Piano", "joao", "10:00", 50, 15, 13, 1),
 ]
+
+LESSON_CONTENT = [
+    "Postura, respiração e aquecimento",
+    "Leitura rítmica: semínimas e colcheias",
+    "Escalas maiores e arpejos",
+    "Repertório: Asa Branca",
+    "Leitura de partitura em clave de sol",
+    "Dinâmicas e expressão musical",
+    "Ensaio coletivo por naipes",
+    "Afinação e técnica de base",
+    "Repertório: Trenzinho do Caipira",
+    "Preparação para apresentação",
+]
+ATTENDANCE_WEIGHTS = [
+    (AttendanceStatus.PRESENT, 82),
+    (AttendanceStatus.LATE, 6),
+    (AttendanceStatus.ABSENT, 9),
+    (AttendanceStatus.EXCUSED, 3),
+]
+LOCAL_TZ = ZoneInfo("America/Sao_Paulo")
 assert sum(c.size for c in CLASSES) == STUDENT_COUNT
 
 FIRST_NAMES = [
@@ -232,6 +258,59 @@ def enrollment_state(rng: random.Random, index: int) -> tuple[EnrollmentStatus, 
     return EnrollmentStatus.ACTIVE, None, None
 
 
+def _attending_on(e: Enrollment, day: date) -> bool:
+    if e.enrolled_at > day or (e.ended_at is not None and e.ended_at <= day):
+        return False
+    return not (e.status == EnrollmentStatus.PAUSED and day > TODAY - timedelta(days=45))
+
+
+def seed_attendance(db, c: ClassSeed, created_by: uuid.UUID) -> int:
+    """Uma aula por semana desde o início do semestre; feriados viram HOLIDAY e há cancelamentos raros."""
+    rng = random.Random(f"attendance:{c.key}")
+    class_id = seed_id("class", c.key)
+    enrollments = db.scalars(select(Enrollment).where(Enrollment.class_group_id == class_id)).all()
+    risk_students = {e.student_id for i, e in enumerate(enrollments) if i % 9 == 4 and e.status == EnrollmentStatus.ACTIVE}
+    days = [d for d in classify_range(TERM_START, TODAY) if d.date.weekday() == c.weekday]
+    held_days = [d.date for d in days if not d.is_holiday]
+    last_three = set(held_days[-3:])
+    created = 0
+    for index, day in enumerate(days):
+        session_id = seed_id("session", f"{c.key}:{day.date.isoformat()}")
+        if db.get(AttendanceSession, session_id):
+            continue
+        delay_days = rng.choice([0] * 9 + [rng.randint(3, 6)])
+        launched_on = min(day.date + timedelta(days=delay_days), TODAY)
+        created_at = datetime.combine(launched_on, time(20, 0), LOCAL_TZ)
+        session = AttendanceSession(
+            id=session_id,
+            class_group_id=class_id,
+            session_date=day.date,
+            duration_minutes=c.duration,
+            created_by_user_id=created_by,
+            created_at=created_at,
+        )
+        if day.is_holiday:
+            session.status = SessionStatus.HOLIDAY
+            session.status_reason = day.label
+        elif rng.random() < 0.04 and day.date not in last_three:
+            session.status = SessionStatus.CANCELLED
+            session.status_reason = rng.choice(["Professor em formação", "Chuva forte / falta de energia"])
+        else:
+            session.status = SessionStatus.HELD
+            session.content = LESSON_CONTENT[index % len(LESSON_CONTENT)]
+            statuses, weights = zip(*ATTENDANCE_WEIGHTS)
+            for e in enrollments:
+                if not _attending_on(e, day.date):
+                    continue
+                status = rng.choices(statuses, weights)[0]
+                if e.student_id in risk_students and day.date in last_three:
+                    status = AttendanceStatus.ABSENT
+                session.records.append(AttendanceRecord(student_id=e.student_id, status=status))
+        db.add(session)
+        created += 1
+    return created
+
+
 def main() -> None:
     rng = random.Random(20261218)
     used_cpfs = {"11144477735", "86288366757"} | {t.cpf for t in TEACHERS}
@@ -326,6 +405,9 @@ def main() -> None:
                         )
                     )
                 index += 1
+        db.flush()
+
+        sessions_created = sum(seed_attendance(db, c, teacher_users[c.teacher_key].id) for c in CLASSES)
 
         db.add(
             AuditLog(
@@ -340,7 +422,10 @@ def main() -> None:
             )
         )
         db.commit()
-        print(f"Seed OK — {len(TEACHERS)} professores, {len(CLASSES)} turmas, {STUDENT_COUNT} alunos")
+        print(
+            f"Seed OK — {len(TEACHERS)} professores, {len(CLASSES)} turmas, {STUDENT_COUNT} alunos, "
+            f"{sessions_created} aulas novas"
+        )
 
 
 if __name__ == "__main__":

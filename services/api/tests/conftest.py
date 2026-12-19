@@ -78,6 +78,7 @@ STUDENT_COLUMN_DDL = [
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS signer_full_name VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS institute_representative_name VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS anonymized_at TIMESTAMPTZ',
 ]
 
 ONDA1_COLUMN_DDL = [

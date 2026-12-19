@@ -201,6 +201,14 @@ RUN_SEED=true|false
 APP_VERSION=…   # de VERSION
 ```
 
+Opcional (Onda 3): para assinar os PDFs de prestação de contas (PAdES), acrescente as linhas abaixo ao `.env.aws` no host e rode `up -d` de novo. O certificado deve ser o e-CNPJ A1 da ONG em base64, de preferência lido do SSM Parameter Store e nunca versionado.
+
+```
+PDF_SIGNING_P12_B64=…
+PDF_SIGNING_P12_PASSWORD=…
+RETENTION_YEARS=10
+```
+
 ---
 
 ## Compose AWS (`docker-compose.aws.yml`)
@@ -210,7 +218,7 @@ Só a porta **80** publicada.
 | Serviço | Função | Env / notas |
 |---------|--------|-------------|
 | `db` | Postgres 16 Alpine | `POSTGRES_*`; volume `pgdata` |
-| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR` |
+| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR`, opcionais `PDF_SIGNING_P12_B64`/`PDF_SIGNING_P12_PASSWORD`, `RETENTION_YEARS` |
 | `worker` | `python -m app.worker` | Mesmo DB/S3; `RUN_SEED=false` |
 | `web` | nginx SPA | `VITE_APP_VERSION`; `80:80`; proxy `/api/` → `api:3000` |
 

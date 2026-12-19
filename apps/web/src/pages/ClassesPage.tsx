@@ -94,9 +94,9 @@ export function ClassesPage() {
                 <span className="abda-display" style={{ fontSize: 20, fontWeight: 700 }}>
                   {String(selected.name)}
                 </span>
-                {selected.instrumentOrSubject && (
+                {selected.instrumentOrSubject ? (
                   <Tag style={{ marginLeft: 10 }}>{String(selected.instrumentOrSubject)}</Tag>
-                )}
+                ) : null}
               </div>
               <Tabs
                 items={[

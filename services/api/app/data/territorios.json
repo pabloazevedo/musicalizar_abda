@@ -1,0 +1,8 @@
+{
+  "_comment": "Mapeamento bairro -> CRAS de referência. Chaves: bairro normalizado sem acento e em minúsculas (ex.: 'jardim piratininga'). Preencher com a tabela oficial da Secretaria de Assistência Social de Osasco; bairros ausentes aparecem como 'Não mapeado'.",
+  "aliases": {
+    "vila yara": "Vila Yara",
+    "centro osasco": "Centro"
+  },
+  "cras": {}
+}

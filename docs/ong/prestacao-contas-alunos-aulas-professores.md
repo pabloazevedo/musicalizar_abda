@@ -1,6 +1,6 @@
 # Prestação de contas contínua — alunos, aulas e professores
 
-**Documento de produto · v1.2 · 14/dez/2026**  
+**Documento de produto · v1.3 · 18/dez/2026**  
 **Escopo:** alunos (beneficiários), turmas/aulas, professores/equipe, frequência e perfil do público atendido.  
 **Fora do escopo:** financeiro, orçamento, notas fiscais, pagamentos.  
 **Público:** engenharia, produto e coordenação da ONG.
@@ -9,7 +9,8 @@
 |---|---|
 | **Onda 1** (evidência + exports + menu Prestação de contas) | **Implementada** |
 | Edição de aluno (ficha completa na UI) | **Implementada** |
-| Onda 2 / Onda 3 | Pendente |
+| **Onda 3** (indicadores, pacote ZIP, DOCX, assinatura, retenção, território, transparência) | **Implementada** — exceto 3.8 (formato do concedente) |
+| Onda 2 | Pendente |
 
 Análise multiagente original + implementação alinhada à API FastAPI e ao app web.
 
@@ -158,20 +159,22 @@ PDF da lista inclui: cabeçalho ONG/turma/professor/mês; grade aluno × datas (
 | 2.13–2.14 Múltiplos horários + calendário previsto | Previstas × realizadas | Calendário da turma |
 | Calendário Osasco + pausas por serviço (~15 dias) | Dias não letivos na lista PDF / chamada | **Parcial** — ver `docs/ong/calendario-letivo-osasco.md` |
 
-### Onda 3 — Avançado: pacote de prestação e governança
+### Onda 3 — Avançado: pacote de prestação e governança (implementada em 18/dez/2026)
 
-| Item | Artefato |
-|---|---|
-| 3.1 Rascunho do relatório de execução do objeto | DOCX/PDF editável |
-| 3.2 Pacote ZIP por instrumento/período + manifesto com hash | Entrega padronizada |
-| 3.3 Assinatura digital das listas | PDF assinado |
-| 3.4 Retenção 10 anos + anonimização | Relatório anual de retenção |
-| 3.5 Território normalizado (CEP → bairro/CRAS) | Tabela/mapa de atendimento |
-| 3.6 Painel contínuo de indicadores | Dashboard + PDF executivo |
-| 3.7 Transparência ativa (agregados públicos) | Página/PDF público |
-| 3.8 Export no formato do concedente | Exportadores |
+A Onda 2 ainda não existe, então não há entidade de instrumento/parceria. Onde o roadmap dizia “por instrumento”, a Onda 3 usa **período + turma (opcional)**. Quando a Onda 2 criar o instrumento, basta acrescentar esse filtro nos mesmos endpoints.
 
-**Ordem crítica restante:** `2.7` antes de `2.6` (não coletar sensível sem ACL); `2.5` antes de tratar PDFs como “fechados oficiais”.
+| Item | Status | Endpoint / UI | Notas |
+|---|---|---|---|
+| 3.1 Rascunho do relatório de execução do objeto | **Feito** | `GET /accountability/execution-report.docx?from&to&classGroupId?` · aba **Pacote de entrega** | DOCX editável: identificação, síntese, quadro de metas a preencher, atividades/conteúdo por turma, público/território, ações corretivas, meios de verificação, assinaturas |
+| 3.2 Pacote ZIP + manifesto com hash | **Feito** | `GET /accountability/package.zip?from&to&classGroupId?` (máx. 366 dias) | Listas e diários por turma/mês, frequência CSV, público PDF/CSV, território CSV, indicadores PDF e relatório DOCX. Inclui `manifest.json` com o SHA-256 de cada arquivo, `manifest.sha256` (verificável com `shasum -c`) e `LEIA-ME.txt`. O header `X-Manifest-SHA256` fica no audit |
+| 3.3 Assinatura digital | **Feito** (depende de certificado) | `?signed=true` na lista de presença e no diário; o pacote assina automaticamente; `GET /accountability/signing-status` | PAdES via pyHanko com o certificado PKCS#12 da ONG (e-CNPJ A1 ICP-Brasil), configurado em `PDF_SIGNING_P12_PATH` ou `PDF_SIGNING_P12_B64` + `PDF_SIGNING_P12_PASSWORD`. Sem certificado, `signed=true` retorna 409 `SIGNING_NOT_CONFIGURED` |
+| 3.4 Retenção 10 anos + anonimização | **Feito** | `GET /accountability/retention?format=json\|csv` (staff) · `POST /accountability/retention/anonymize` (só coordenação; `dryRun` por padrão) · aba **Retenção** | Prazo = última atividade (presença, matrícula, encerramento ou consentimento) + `RETENTION_YEARS` (padrão 10). Matrícula aberta suspende o prazo. A anonimização remove nome, CPF, RG, contatos, endereço, responsável e documentos anexos. Mantém o ano de nascimento e o bairro, para os agregados, e preserva a frequência. Coluna `students.anonymized_at` |
+| 3.5 Território normalizado | **Feito** | `GET /accountability/territory?format=json\|csv` · aba **Público e território** | Normaliza Jd./Vl./Pq., acentos e caixa. CRAS de referência vem de `services/api/app/data/territorios.json`, que ainda está vazio: **preencher com a tabela oficial de Osasco** (sem ela, aparece “Não mapeado”) |
+| 3.6 Painel contínuo de indicadores | **Feito** | `GET /accountability/indicators?from&to&classGroupId?&threshold=75&format=json\|pdf` · aba **Indicadores** | I1 atendidos, aulas realizadas/canceladas, carga horária, horas-aluno, matrículas vigentes/ingressos/evasão por motivo, frequência média e % acima da meta, pontualidade do lançamento (≤ 2 dias), alunos em risco (3+ faltas seguidas), completude cadastral e tabela por turma. PDF executivo |
+| 3.7 Transparência ativa | **Feito** | `GET /public/transparency?year&format=json\|pdf` (sem login) · página pública **`/transparencia`** (link no login) | Só agregados, sem nomes nem professores. Contagens de 1 a 4 são suprimidas (“< 5”) |
+| 3.8 Export no formato do concedente | **Pendente** | — | Depende do modelo do concedente (pergunta da seção 7). O pacote ZIP já serve de entrega genérica |
+
+**Ordem crítica restante:** `2.7` antes de `2.6` (não coletar dado sensível sem ACL). `2.5` (fechamento mensal) vem antes de tratar os PDFs como “fechados oficiais”: até lá, assinatura e hash provam integridade, mas não impedem retificação posterior da chamada.
 
 ---
 
@@ -281,6 +284,7 @@ Decisões internas em paralelo: DPO/encarregado; quem vê prontuário e dados se
 | Bootstrap DDL Onda 1 | `services/api/scripts/bootstrap_db.py` |
 | Chamada / matrícula | `services/api/app/routers/class_groups.py` |
 | Relatórios | `services/api/app/routers/accountability.py`, `services/api/app/services/accountability_reports.py` |
+| Onda 3 | `services/api/app/services/indicators.py`, `delivery_package.py`, `retention.py`, `territory.py`, `pdf_signing.py`; `routers/public.py`; UI `apps/web/src/pages/accountability/*`, `PublicTransparencyPage.tsx`; testes `tests/integration/test_accountability_onda3.py` |
 | Alunos (CRUD) | `services/api/app/routers/students.py` |
 | UI Prestação de contas | `apps/web/src/pages/AccountabilityPage.tsx`, menu em `AppShell.tsx` |
 | UI editar aluno | `apps/web/src/pages/StudentCreatePage.tsx` (`/alunos/:id/editar`), `StudentsPage.tsx` |

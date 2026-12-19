@@ -11,6 +11,7 @@ from app.routers import (
     calendar,
     class_groups,
     notices,
+    public,
     students,
     teachers,
     users,
@@ -30,6 +31,7 @@ app.include_router(assessments.router, prefix=PREFIX)
 app.include_router(notices.router, prefix=PREFIX)
 app.include_router(accountability.router, prefix=PREFIX)
 app.include_router(calendar.router, prefix=PREFIX)
+app.include_router(public.router, prefix=PREFIX)
 
 
 @app.get("/health")

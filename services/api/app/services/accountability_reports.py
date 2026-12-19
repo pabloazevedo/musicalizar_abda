@@ -45,7 +45,7 @@ SESSION_STATUS_PT = {
 }
 
 
-def _month_bounds(year: int, month: int) -> tuple[date, date]:
+def month_bounds(year: int, month: int) -> tuple[date, date]:
     last = monthrange(year, month)[1]
     return date(year, month, 1), date(year, month, last)
 
@@ -231,7 +231,7 @@ def build_served_public(
     for sid, entry in by_student.items():
         st = students.get(sid)
         age = age_from_birth_date(st.birth_date) if st and st.birth_date else None
-        bucket = _age_bucket(age)
+        bucket = age_bucket(age)
         age_buckets[bucket] += 1
         neighborhood = (st.address_neighborhood or "Não informado") if st else "Não informado"
         city = (st.address_city or "") if st else ""
@@ -262,7 +262,7 @@ def build_served_public(
     }
 
 
-def _age_bucket(age: int | None) -> str:
+def age_bucket(age: int | None) -> str:
     if age is None:
         return "Não informado"
     if age <= 5:
@@ -324,7 +324,7 @@ def build_attendance_sheet_pdf(
     from app.services.academic_calendar import classify_range
     from app.services.calendar_breaks import load_recess_intervals
 
-    from_date, to_date = _month_bounds(year, month)
+    from_date, to_date = month_bounds(year, month)
     recesses = load_recess_intervals(
         db, from_date, to_date, class_group_id=class_group.id
     )
@@ -541,7 +541,7 @@ def build_class_diary_pdf(
     month: int,
     issuer_name: str,
 ) -> tuple[bytes, str, str]:
-    from_date, to_date = _month_bounds(year, month)
+    from_date, to_date = month_bounds(year, month)
     sessions = load_sessions(db, class_group.id, from_date, to_date)
     teacher_name = teacher_display_name(db, class_group.teacher_id)
     issued_at = datetime.now(timezone.utc).astimezone()

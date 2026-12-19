@@ -14,8 +14,19 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Campos `currentClasses` / `hasActiveEnrollment` na listagem de alunos.
 - Docs: arquitetura visual (`11`), UX onda (`12`), MER colorido e AWS detalhado (`10`).
 - Skill de projeto `.cursor/skills/musicalizar-abda/`.
+- **Onda 3 da prestação de contas:**
+  - painel de indicadores (JSON/PDF executivo);
+  - território normalizado com CRAS;
+  - relatório de execução do objeto em DOCX;
+  - pacote ZIP com `manifest.json` e SHA-256 por arquivo;
+  - assinatura PAdES opcional (certificado A1 da ONG);
+  - relatório de retenção de 10 anos e anonimização LGPD (coordenação);
+  - página pública `/transparencia` com supressão de contagens menores que 5.
+- Seed de demonstração com histórico de chamadas (aula semanal por turma desde fev/2026, feriados Osasco, alunos em risco).
 
 ### Changed
+- Prestação de contas reagrupada em 6 abas: Indicadores, Listas e diários, Público e território, Pacote de entrega, Pausas, Retenção.
+- Testes de integração da Onda 1 e do calendário agora rodam no `test-all`. Estavam sem o marker `integration` e eram ignorados.
 - Lista `GET /students` omite CPF e dados sensíveis (`for_list`).
 - Ficha do aluno oculta PII até revelar; WhatsApp na lista vira ícone.
 - Matrículas: filtros por status, densidade e agrupamento.

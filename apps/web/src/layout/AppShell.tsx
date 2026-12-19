@@ -55,7 +55,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   },
   '/prestacao-contas': {
     title: 'Prestação de contas',
-    subtitle: 'Listas de presença, frequência, público atendido e diário.',
+    subtitle: 'Indicadores, listas, diários, território e pacote de entrega.',
   },
 };
 

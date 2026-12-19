@@ -149,6 +149,7 @@ def student_public(s: Student, *, for_list: bool = False) -> dict:
         "documents": docs,
         "notes": s.notes,
         "archivedAt": _v(s.archived_at),
+        "anonymizedAt": _v(s.anonymized_at),
         "createdByUserId": str(s.created_by_user_id),
         "createdAt": _v(s.created_at),
         "updatedAt": _v(s.updated_at),

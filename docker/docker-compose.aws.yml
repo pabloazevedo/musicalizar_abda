@@ -33,6 +33,9 @@ services:
       S3_UPLOADS_BUCKET: ${S3_UPLOADS_BUCKET:-}
       AWS_REGION: ${AWS_REGION:-sa-east-1}
       UPLOADS_DIR: /app/uploads
+      PDF_SIGNING_P12_B64: ${PDF_SIGNING_P12_B64:-}
+      PDF_SIGNING_P12_PASSWORD: ${PDF_SIGNING_P12_PASSWORD:-}
+      RETENTION_YEARS: ${RETENTION_YEARS:-10}
     volumes:
       - uploads:/app/uploads
     depends_on:
