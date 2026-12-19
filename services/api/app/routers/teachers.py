@@ -31,9 +31,22 @@ def _load_teacher_user(db: Session, teacher_id: UUID) -> User | None:
     )
 
 
-def _assert_role(role: Role) -> None:
+def _assert_role(role: Role, actor: AuthUser) -> None:
     if role not in (Role.TEACHER, Role.COORDINATOR, Role.SYSTEM_ANALYST):
         raise HTTPException(status_code=400, detail={"code": "VALIDATION_ERROR", "message": "Papel inválido"})
+    if role == Role.SYSTEM_ANALYST and actor.role != Role.SYSTEM_ANALYST:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "Somente Analista de Sistemas concede o papel de analista"},
+        )
+
+
+def _assert_can_edit(target: User, actor: AuthUser) -> None:
+    if target.role == DbRole.SYSTEM_ANALYST and actor.role != Role.SYSTEM_ANALYST:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN", "message": "Somente Analista de Sistemas altera contas de analista"},
+        )
 
 
 @router.post("", status_code=201)
@@ -48,7 +61,7 @@ def create_teacher(
         raise HTTPException(status_code=400, detail={"code": "VALIDATION_ERROR", "message": str(exc)}) from exc
 
     role = dto.role or Role.TEACHER
-    _assert_role(role)
+    _assert_role(role, actor)
     email = dto.email.lower().strip()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail={"code": "CONFLICT", "message": "Email already registered"})
@@ -167,9 +180,10 @@ def update_teacher(
     user = _load_teacher_user(db, teacher_id)
     if not user or not user.teacher:
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Teacher not found"})
+    _assert_can_edit(user, actor)
 
     if dto.role:
-        _assert_role(dto.role)
+        _assert_role(dto.role, actor)
         user.role = DbRole(dto.role.value)
     if dto.displayName is not None:
         user.display_name = dto.displayName.strip()

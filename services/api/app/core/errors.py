@@ -27,11 +27,13 @@ def _json_safe(value: Any) -> Any:
 
 async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSONResponse:
     detail = exc.detail
+    headers = getattr(exc, "headers", None)
     if isinstance(detail, dict) and "code" in detail:
-        return JSONResponse(status_code=exc.status_code, content={"error": detail})
+        return JSONResponse(status_code=exc.status_code, content={"error": detail}, headers=headers)
     return JSONResponse(
         status_code=exc.status_code,
         content=error_body("HTTP_ERROR", str(detail)),
+        headers=headers,
     )
 
 

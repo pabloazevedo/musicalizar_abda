@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.access import assert_class_group_access
+from app.core.access import assert_class_group_access, assert_student_access
 from app.core.deps import get_current_user
 from app.core.rbac import AuthUser, can_own_class_groups, is_staff
 from app.db.session import get_db
@@ -186,9 +186,8 @@ def enroll(
     user: Annotated[AuthUser, Depends(get_current_user)],
 ):
     assert_class_group_access(db, user, class_group_id)
-    student = db.get(Student, dto.studentId)
-    if not student:
-        raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": "Aluno não encontrado"})
+    # sem isso, matricular aluno alheio na própria turma abriria acesso aos dados dele
+    student = assert_student_access(db, user, dto.studentId)
     if not is_study_authorized(student):
         raise HTTPException(
             status_code=400,

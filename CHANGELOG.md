@@ -24,6 +24,19 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   - página pública `/transparencia` com supressão de contagens menores que 5.
 - Seed de demonstração com histórico de chamadas (aula semanal por turma desde fev/2026, feriados Osasco, alunos em risco).
 
+- **Segurança:**
+  - suíte `api-security` com testes anti-IDOR, RBAC, tokens forjados e força bruta;
+  - limite de tentativas de login (`429` com `Retry-After`) e login sem enumeração de e-mail;
+  - gitleaks, pip-audit e npm audit no `test-all`;
+  - headers de segurança no nginx (CSP, anti-clickjacking, nosniff).
+
+### Security
+- Professor não consegue mais matricular aluno de outro professor na própria turma. Antes, isso dava acesso aos dados e documentos do aluno.
+- Só Analista de Sistemas concede o papel de analista ou altera contas de analista. Antes, a coordenação conseguia se promover via `/teachers`.
+- Produção recusa JWT secret padrão ou curto e desliga `/docs`.
+- Seed em produção exige `SEED_ACCOUNT_PASSWORD`; as senhas de demonstração ficam só no ambiente local.
+- Dependências atualizadas para corrigir CVEs: FastAPI 0.168 (Starlette 1.11), python-multipart 0.0.37, PyJWT 2.15, pytest 9.2, react-router-dom 7.18.
+
 ### Changed
 - Prestação de contas reagrupada em 6 abas: Indicadores, Listas e diários, Público e território, Pacote de entrega, Pausas, Retenção.
 - Testes de integração da Onda 1 e do calendário agora rodam no `test-all`. Estavam sem o marker `integration` e eram ignorados.

@@ -33,6 +33,8 @@ docker compose -f docker/docker-compose.yml up --build
 
 Massa de demonstração (`services/api/scripts/seed.py`): 80 alunos em Osasco com CPFs válidos e autorização completa (64 menores com responsável). As matrículas misturam ativas, pausadas e encerradas. O seed é determinístico e idempotente e roda com `RUN_SEED=true`, que vem ligado no compose local e no primeiro bootstrap da AWS.
 
+As senhas da tabela valem só no ambiente local. Com `APP_ENV=production` (AWS), a seed se recusa a rodar sem `SEED_ACCOUNT_PASSWORD` (mín. 12 caracteres), que passa a ser a senha inicial de todas as contas. O `aws-deploy.sh bootstrap` gera essa senha, exibe uma única vez e a remove do servidor depois da seed.
+
 A massa inclui o histórico de chamadas: uma aula por semana em cada turma desde fevereiro, com feriados de Osasco, cancelamentos e alguns alunos com faltas seguidas. Assim, a Prestação de contas (indicadores, pacote ZIP e `/transparencia`) já tem dados para mostrar.
 
 Assinatura digital dos PDFs (opcional): defina `PDF_SIGNING_P12_B64` (certificado A1 da ONG em base64) e `PDF_SIGNING_P12_PASSWORD` no ambiente da API.

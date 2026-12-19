@@ -117,7 +117,9 @@ export function TeachersPage() {
               options={[
                 { value: 'TEACHER', label: 'Professor' },
                 { value: 'COORDINATOR', label: 'Coordenador (também professor)' },
-                { value: 'SYSTEM_ANALYST', label: 'Analista (também professor)' },
+                ...(api.isSystemAnalyst
+                  ? [{ value: 'SYSTEM_ANALYST', label: 'Analista (também professor)' }]
+                  : []),
               ]}
             />
           </Form.Item>

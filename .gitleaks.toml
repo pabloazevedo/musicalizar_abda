@@ -1,0 +1,17 @@
+title = "musicalizar-abda"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Artefatos gerados e dependências"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)dist/''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)e2e/(test-results|playwright-report)/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.git/''',
+  # .env locais são ignorados pelo git; o modo "git" ainda pega se alguém versionar
+  '''(^|/)\.env(\.[^/]*)?$''',
+]

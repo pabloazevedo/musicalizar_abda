@@ -169,6 +169,7 @@ export SSH_KEY=/path/to/key.pem
 | `JWT_ACCESS_SECRET` | gerado | Auth API |
 | `POSTGRES_PASSWORD` | gerado | DB |
 | `RUN_SEED` | `true` | Seed no 1º bootstrap; host passa a `false` depois |
+| `SEED_ACCOUNT_PASSWORD` | gerado (20 caracteres) | Senha inicial de todas as contas da seed; exibida uma vez no fim do bootstrap e apagada do host |
 | `REPO_URL` | — | Citado no usage; bootstrap atual usa **tar local**, não clone |
 | `APP_URL` | — | Override base do `aws-smoke.sh` |
 
@@ -179,12 +180,14 @@ export SSH_KEY=/path/to/key.pem
 Com `SSH_KEY`:
 
 1. Lê outputs `PublicIP`, `InstanceId`, `UploadsBucketName`
-2. Gera JWT / senha Postgres se omitidos
+2. Gera JWT, senha Postgres e senha inicial da seed se omitidos
 3. Empacota repo (`tar`; exclui `.git`, `node_modules`, `__pycache__`, `.venv`, `apps/web/dist`)
 4. `scp` tarball + script → `ec2-user@EIP`
-5. `sudo bash aws-host-bootstrap.sh <bucket> <region> <jwt> <pgpass> <seed>`
+5. `sudo bash aws-host-bootstrap.sh <bucket> <region> <jwt> <pgpass> <seed> <senha-seed>`
 
-No host: extrai em `/opt/musicalizar/app`, escreve `.env.aws`, `docker compose -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build`. Se seed=true, altera `.env.aws` para `RUN_SEED=false` após o up.
+No host: extrai em `/opt/musicalizar/app`, escreve `.env.aws` (modo 600), `docker compose -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build`. Se seed=true, espera a API responder, troca para `RUN_SEED=false`, apaga `SEED_ACCOUNT_PASSWORD` do `.env.aws` e recria o container da API sem ela.
+
+A API roda com `APP_ENV=production`: recusa `JWT_ACCESS_SECRET` padrão ou com menos de 32 caracteres, desliga `/docs` e a seed não aceita as senhas de demonstração.
 
 ### `.env.aws` (gerado)
 

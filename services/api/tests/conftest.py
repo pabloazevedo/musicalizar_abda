@@ -15,9 +15,10 @@ os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+psycopg://musicalizar:musicalizar@localhost:5432/musicalizar",
 )
-os.environ.setdefault("JWT_ACCESS_SECRET", "test-access-secret")
+os.environ.setdefault("JWT_ACCESS_SECRET", "test-access-secret-0123456789abcdef")
 os.environ.setdefault("UPLOADS_DIR", "/tmp/musicalizar-abda-uploads")
 
+from app.core.rate_limit import login_throttle  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
@@ -149,6 +150,13 @@ def allocate_cpf(db: Session, used: set[str]) -> str:
         used.add(cpf)
         return cpf
     raise RuntimeError("Sem CPF de teste disponível na pool")
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_throttle() -> Generator[None, None, None]:
+    login_throttle.clear()
+    yield
+    login_throttle.clear()
 
 
 @pytest.fixture(scope="session")

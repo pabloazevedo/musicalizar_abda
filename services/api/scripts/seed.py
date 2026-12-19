@@ -6,9 +6,11 @@ subida do container (RUN_SEED=true) sem duplicar registros.
 
 from __future__ import annotations
 
+import os
 import random
 import unicodedata
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -311,9 +313,27 @@ def seed_attendance(db, c: ClassSeed, created_by: uuid.UUID) -> int:
     return created
 
 
+MIN_PROD_PASSWORD_LENGTH = 12
+
+
+def account_password_resolver() -> Callable[[str], str]:
+    """Senhas de demonstração só fora de produção; em produção exige SEED_ACCOUNT_PASSWORD."""
+    override = os.environ.get("SEED_ACCOUNT_PASSWORD", "").strip()
+    production = os.environ.get("APP_ENV", "development").strip().lower() == "production"
+    if production and len(override) < MIN_PROD_PASSWORD_LENGTH:
+        raise SystemExit(
+            "APP_ENV=production: defina SEED_ACCOUNT_PASSWORD "
+            f"(mín. {MIN_PROD_PASSWORD_LENGTH} caracteres) antes de rodar a seed."
+        )
+    if override:
+        return lambda _demo: override
+    return lambda demo: demo
+
+
 def main() -> None:
     rng = random.Random(20261218)
     used_cpfs = {"11144477735", "86288366757"} | {t.cpf for t in TEACHERS}
+    password_for = account_password_resolver()
 
     with SessionLocal() as db:
         coordinator = upsert_user(
@@ -322,7 +342,7 @@ def main() -> None:
             email="coord@musicalizar.abda",
             role=Role.COORDINATOR,
             display_name="Coordenação Abda",
-            password="Coord123!",
+            password=password_for("Coord123!"),
         )
         analyst = upsert_user(
             db,
@@ -330,7 +350,7 @@ def main() -> None:
             email="analista@musicalizar.abda",
             role=Role.SYSTEM_ANALYST,
             display_name="Analista de Sistemas",
-            password="Analyst123!",
+            password=password_for("Analyst123!"),
         )
         teacher_users: dict[str, User] = {}
         for t in TEACHERS:
@@ -340,7 +360,7 @@ def main() -> None:
                 email=t.email,
                 role=Role.TEACHER,
                 display_name=t.display_name,
-                password=t.password,
+                password=password_for(t.password),
             )
         db.flush()
 
