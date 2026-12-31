@@ -9,6 +9,7 @@ import {
 import {
   Alert,
   Button,
+  ConfigProvider,
   Form,
   Input,
   Modal,
@@ -20,10 +21,11 @@ import {
   message,
 } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../api/client';
+import { Link } from 'react-router-dom';
+import { api, type NoticeChannel } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
-import { ABDA } from '../theme/abdaTheme';
+import { ABDA, readableStatusTheme } from '../theme/abdaTheme';
 
 type Row = Record<string, unknown>;
 type Segment = 'CLASS_GROUP' | 'MY_STUDENTS';
@@ -81,7 +83,51 @@ function countByStatus(jobs: Row[]) {
   return counts;
 }
 
+function channelNotice(channel: NoticeChannel): { type: 'info' | 'warning'; text: string } | null {
+  if (channel.paused) {
+    return { type: 'warning', text: 'O envio de WhatsApp está pausado. Os avisos ficam na fila até a retomada.' };
+  }
+  switch (channel.mode) {
+    case 'fake':
+      return { type: 'info', text: 'Modo simulação: os avisos não chegam ao WhatsApp das famílias.' };
+    case 'cloud':
+      return null;
+    default: {
+      const unknown: never = channel.mode;
+      return unknown;
+    }
+  }
+}
+
+function ChannelBanner({ channel }: { channel: NoticeChannel }) {
+  const notice = channelNotice(channel);
+  if (!notice) return null;
+  return (
+    <ConfigProvider theme={readableStatusTheme}>
+      <Alert
+        type={notice.type}
+        showIcon
+        className="abda-notices__tip"
+        message={
+          <>
+            {notice.text}
+            {api.isStaff && (
+              <>
+                {' '}
+                <Link to="/configuracoes" style={{ textDecoration: 'underline', fontWeight: 600 }}>
+                  Configurar WhatsApp
+                </Link>
+              </>
+            )}
+          </>
+        }
+      />
+    </ConfigProvider>
+  );
+}
+
 export function NoticesPage() {
+  const [channel, setChannel] = useState<NoticeChannel | null>(null);
   const [form] = Form.useForm<{
     title: string;
     body: string;
@@ -125,6 +171,7 @@ export function NoticesPage() {
 
   useEffect(() => {
     void loadGroups();
+    api.noticeChannel().then(setChannel, () => setChannel(null));
   }, [loadGroups]);
 
   useEffect(() => {
@@ -212,6 +259,8 @@ export function NoticesPage() {
         title="Avisos"
         subtitle="Envie lembretes e comunicados por WhatsApp para uma turma ou para os alunos do seu escopo."
       />
+
+      {channel && <ChannelBanner channel={channel} />}
 
       <div className="abda-notices__layout">
         <section className="abda-surface-panel abda-notices__compose">
@@ -326,7 +375,9 @@ export function NoticesPage() {
                     const values = await form.validateFields();
                     Modal.confirm({
                       title: 'Enviar este aviso agora?',
-                      content: 'Os destinatários elegíveis entram na fila de WhatsApp.',
+                      content:
+                        (channel && channelNotice(channel)?.text) ??
+                        'Os destinatários elegíveis entram na fila de WhatsApp.',
                       okText: 'Enviar',
                       cancelText: 'Revisar',
                       onOk: () => onSubmit(values),
@@ -436,7 +487,9 @@ export function NoticesPage() {
                     render: (err: string | null, row) => {
                       if (row.status === 'SKIPPED') {
                         return (
-                          <Typography.Text type="secondary">Sem opt-in</Typography.Text>
+                          <Typography.Text type="secondary" title={err ?? undefined}>
+                            {err ?? 'Sem opt-in'}
+                          </Typography.Text>
                         );
                       }
                       if (err) {

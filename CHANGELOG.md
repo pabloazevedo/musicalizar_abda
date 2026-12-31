@@ -8,6 +8,11 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 ## [Unreleased]
 
 ### Added
+- Tela **Configurações** (`/configuracoes`) com a conexão do WhatsApp: modo simulação ou envio real, pausa da fila, credenciais da Meta, modelo de mensagem, teste de conexão, mensagem de teste e resumo da fila.
+- Envio real de avisos pela WhatsApp Cloud API (Meta), com modelo aprovado ou texto livre. O worker aplica a configuração salva sem reiniciar.
+- A tela de Avisos informa quando o envio está em simulação ou pausado.
+- Cadastro e edição de professores em página própria, com resumo lateral, gerador de senha e aviso de alterações não salvas. A lista ganhou busca, filtro por status e contagem de turmas.
+- Edição de professores na tela: nome, papel, senha, status, CPF, celular e endereço, com transferência opcional das turmas ao desativar.
 - Painéis de **Matrículas**, **Chamada** e **Avaliação** na turma (histórico, lote, export).
 - Lista de **Alunos** com busca, filtros, turmas ativas e export CSV sem PII.
 - API: `GET /assessments?classGroupId=`, `POST /assessments/batch`, `PATCH /assessments/:id`.
@@ -31,6 +36,11 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
   - headers de segurança no nginx (CSP, anti-clickjacking, nosniff).
 
 ### Security
+- Token do WhatsApp criptografado no banco e nunca devolvido pela API; alterações e testes ficam na auditoria.
+- Avisos para números avulsos (`EXPLICIT_PHONES`) restritos à coordenação e ao analista. Avisos gerais ignoram alunos arquivados ou anonimizados.
+- Testes E2E e de carga não disparam avisos com o envio real ativo.
+- `GET /teachers` omite CPF, celular e endereço; na edição, esses dados só aparecem sob demanda.
+- Ninguém desativa a própria conta por `/teachers`. A auditoria registra quais campos mudaram, sem gravar CPF.
 - Professor não consegue mais matricular aluno de outro professor na própria turma. Antes, isso dava acesso aos dados e documentos do aluno.
 - Só Analista de Sistemas concede o papel de analista ou altera contas de analista. Antes, a coordenação conseguia se promover via `/teachers`.
 - Produção recusa JWT secret padrão ou curto e desliga `/docs`.

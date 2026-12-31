@@ -68,7 +68,14 @@ Códigos de erro estáveis: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATIO
 ```
 
 ### `GET /teachers` · `GET /teachers/:id` · `PATCH /teachers/:id`
-Lista quem tem perfil `Teacher` (qualquer papel). Patch pode alterar `displayName`, `phoneE164`, `isActive`, `password`, `role`.
+Lista quem tem perfil `Teacher` (qualquer papel). A lista omite CPF, celular e endereço; esses dados vêm só em `GET /teachers/:id`.
+
+Patch pode alterar `displayName`, `cpf`, `phoneE164`, endereço, `isActive`, `password` e `role`. O e-mail é imutável.
+
+- Endereço: enviado completo; `{"cep": null}` apaga o endereço; omitido, fica como está.
+- `transferClassesTo` (só com `isActive: false`): passa as turmas ativas para outro professor ativo, na mesma transação.
+- `403` ao desativar a própria conta, ou quando a coordenação concede o papel de analista ou altera uma conta de analista.
+- Auditoria `teacher.update`: `changedFields` (só nomes), antes/depois de `role` e `isActive`, e `classesTransferred`.
 
 ---
 
@@ -195,16 +202,31 @@ Hard delete não exposto na UI atual.
 Efeito: cria `notice` + gera `message_jobs` PENDING para cada destinatário elegível:
 - telefone: preferir `guardian_phone_e164` se preenchido, senão `phone_e164`
 - pular se `whatsapp_opt_in = false` → job `SKIPPED`
-- teacher só segmenta turmas próprias / MY_STUDENTS
+- teacher só segmenta turmas próprias / MY_STUDENTS; `EXPLICIT_PHONES` é exclusivo de staff
 
 ### Worker (interno)
+0. Lê a configuração efetiva (`whatsapp_settings`, senão env). Fila pausada ou credencial ausente mantém os jobs `PENDING` sem gastar tentativas
 1. `SELECT … FOR UPDATE SKIP LOCKED` onde `status=PENDING AND next_attempt_at <= now()`
 2. Chama `WhatsAppGateway.send`
 3. Sucesso → `SENT` + `provider_message_id`
-4. Falha → `attempts++`, backoff (1m, 5m, 30m, 2h), após N=5 → `FAILED`
+4. Falha → `attempts++`, backoff (1m, 5m, 30m, 2h), após N=5 → `FAILED`; erro permanente da Meta (token, modelo, número) → `FAILED` na hora
 5. Log estruturado; sem retry infinito
 
 ### `GET /notices/:id/jobs` — status agregado para a UI
+
+### `GET /notices/channel`
+Qualquer usuário autenticado. `{ mode: "fake" | "cloud", paused: bool }`.
+
+### Configuração do WhatsApp (staff)
+| Rota | Efeito |
+|------|--------|
+| `GET /settings/whatsapp` | Configuração, `hasAccessToken`, `accessTokenHint` (4 últimos), `lastCheck` e `queue`. Nunca devolve o token |
+| `PUT /settings/whatsapp` | Grava `provider`, `sendingEnabled`, `phoneNumberId`, `apiVersion`, `accessToken` (vazio mantém), `messageFormat` (`template` \| `text`), `templateName`, `templateLanguage`, `templateParams` (0–2). Ao passar para `cloud`, jobs pendentes da simulação viram `SKIPPED` |
+| `DELETE /settings/whatsapp/token` | Remove o token e volta para `fake` |
+| `POST /settings/whatsapp/check` | Consulta o número na Meta e grava `lastCheck` |
+| `POST /settings/whatsapp/test-message` | `{ phoneE164 }` → `{ ok, detail }`. Usa as credenciais salvas mesmo em simulação |
+
+Testes limitados a 10 por usuário a cada 10 minutos. Auditoria: `settings.whatsapp.*`.
 
 ---
 

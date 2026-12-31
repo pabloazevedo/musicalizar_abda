@@ -23,15 +23,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
-import { ABDA } from '../theme/abdaTheme';
 
 type Row = Record<string, unknown>;
 
 const ATT_OPTS = [
-  { value: 'PRESENT', label: 'P', title: 'Presente', color: ABDA.tertiary },
-  { value: 'ABSENT', label: 'F', title: 'Falta', color: '#c0392b' },
-  { value: 'LATE', label: 'A', title: 'Atraso (conta na frequência)', color: ABDA.secondary },
-  { value: 'EXCUSED', label: 'J', title: 'Justificada', color: ABDA.muted },
+  { value: 'PRESENT', label: 'P', title: 'Presente', color: '#0a6b33', onColor: '#fff', text: '#0a6b33' },
+  { value: 'ABSENT', label: 'F', title: 'Falta', color: '#b42318', onColor: '#fff', text: '#b42318' },
+  { value: 'LATE', label: 'A', title: 'Atraso (conta na frequência)', color: '#fac033', onColor: '#3d2600', text: '#8a5300' },
+  { value: 'EXCUSED', label: 'J', title: 'Justificada', color: '#4f5b73', onColor: '#fff', text: '#4f5b73' },
 ] as const;
 
 const SESSION_OPTS = [
@@ -407,7 +406,7 @@ export function AttendancePanel({
           <div className="abda-attendance__legend">
             {ATT_OPTS.map((o) => (
               <span key={o.value} className="abda-attendance__legend-item">
-                <strong style={{ color: o.color }}>{o.label}</strong> {o.title}
+                <strong style={{ color: o.text }}>{o.label}</strong> {o.title}
               </span>
             ))}
           </div>
@@ -464,7 +463,7 @@ export function AttendancePanel({
                             aria-pressed={active}
                             style={
                               active
-                                ? { background: o.color, borderColor: o.color }
+                                ? { background: o.color, borderColor: o.color, color: o.onColor }
                                 : undefined
                             }
                             onClick={() =>

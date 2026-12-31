@@ -28,6 +28,7 @@ services:
       DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db:5432/musicalizar
       JWT_ACCESS_SECRET: change-me-in-env-file
       WHATSAPP_GATEWAY: fake
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       RUN_SEED: "true"
       PORT: "3000"
       UPLOADS_DIR: /app/uploads
@@ -48,7 +49,9 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://musicalizar:musicalizar@db:5432/musicalizar
+      JWT_ACCESS_SECRET: change-me-in-env-file
       WHATSAPP_GATEWAY: fake
+      SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
       RUN_SEED: "false"
       UPLOADS_DIR: /app/uploads
     volumes:

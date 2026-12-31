@@ -37,12 +37,16 @@ async def http_exception_handler(_: Request, exc: StarletteHTTPException) -> JSO
     )
 
 
-async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    errors = exc.errors()
+    if "/settings/" in request.url.path:
+        # O corpo pode conter credenciais; não devolver o valor recebido.
+        errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in errors]
     return JSONResponse(
         status_code=422,
         content=error_body(
             "VALIDATION_ERROR",
             "Validation failed",
-            details=_json_safe(exc.errors()),
+            details=_json_safe(errors),
         ),
     )

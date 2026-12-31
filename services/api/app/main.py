@@ -13,6 +13,7 @@ from app.routers import (
     class_groups,
     notices,
     public,
+    settings as settings_router,
     students,
     teachers,
     users,
@@ -35,6 +36,7 @@ app.include_router(notices.router, prefix=PREFIX)
 app.include_router(accountability.router, prefix=PREFIX)
 app.include_router(calendar.router, prefix=PREFIX)
 app.include_router(public.router, prefix=PREFIX)
+app.include_router(settings_router.router, prefix=PREFIX)
 
 
 @app.get("/health")

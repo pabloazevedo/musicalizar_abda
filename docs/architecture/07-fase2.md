@@ -10,7 +10,7 @@
 |------|---------|
 | UI | Login, turmas, alunos (CRUD leve), matrícula, frequência, avaliações, avisos + status de jobs |
 | Visibilidade aluno | Teacher vê alunos **criados por ele** OU com enrollment ACTIVE em turma própria |
-| WhatsApp | `WHATSAPP_GATEWAY=fake\|cloud` — Cloud API (Meta) via env; fake permanece default em teste |
+| WhatsApp | Cloud API (Meta) configurada na tela Configurações; `WHATSAPP_GATEWAY=fake\|cloud` vale só como padrão inicial; fake permanece default em teste |
 | RLS Postgres | Adiado (defesa em profundidade); API + suite anti-IDOR continuam obrigatórias |
 | Rate limit | Já via Throttler; documentar valores de deploy em `.env.example` |
 | Release builds | Script `scripts/build-release.sh` documenta comandos Flutter por plataforma (roda onde SDK existir; CI opcional) |

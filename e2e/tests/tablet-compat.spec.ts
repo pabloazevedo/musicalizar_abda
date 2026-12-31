@@ -15,7 +15,7 @@ async function smokeRoutes(page: Page) {
   await expect(page).toHaveURL(/\/turmas/);
   await assertNoHorizontalOverflow(page);
 
-  for (const path of ['/alunos', '/avisos', '/prestacao-contas', '/alunos/novo'] as const) {
+  for (const path of ['/alunos', '/avisos', '/professores', '/professores/novo', '/configuracoes', '/prestacao-contas', '/alunos/novo'] as const) {
     await page.goto(path);
     await expect(page.locator('.abda-page, .abda-shell-content').first()).toBeVisible();
     await assertNoHorizontalOverflow(page);

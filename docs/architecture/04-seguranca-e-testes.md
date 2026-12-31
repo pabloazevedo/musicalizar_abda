@@ -12,7 +12,7 @@
 | Segredos | Só via env; `.env` no `.gitignore`; exemplos em `.env.example`; scan em CI |
 | Auditoria | `audit_logs` em login falho (agregado), CRUD sensível, disparo WhatsApp |
 | Transporte | HTTPS em deploy; cookies Secure/HttpOnly se refresh via cookie |
-| WhatsApp | Respeitar `whatsapp_opt_in`; sem enviar a números fora do segmento autorizado |
+| WhatsApp | Respeitar `whatsapp_opt_in`; sem enviar a números fora do segmento autorizado; token da API criptografado e somente escrita |
 | Headers | CORS allowlist dos origins do app web |
 
 ## Estado implementado (dez/2026)

@@ -31,7 +31,7 @@ test('login + rotas principais sem overflow horizontal', async ({ page }, testIn
   await expect(page).toHaveURL(/\/alunos/);
   await assertNoHorizontalOverflow(page);
 
-  for (const path of ['/avisos', '/prestacao-contas', '/alunos/novo'] as const) {
+  for (const path of ['/avisos', '/professores', '/professores/novo', '/configuracoes', '/prestacao-contas', '/alunos/novo'] as const) {
     await page.goto(path);
     await expect(page.locator('.abda-page, .abda-shell-content').first()).toBeVisible();
     await assertNoHorizontalOverflow(page);

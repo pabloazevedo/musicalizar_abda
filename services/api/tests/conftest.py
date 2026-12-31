@@ -25,6 +25,7 @@ from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Student, Teacher, User  # noqa: E402
 from app.models.enums import Role  # noqa: E402
+from app.routers.settings import whatsapp_test_throttle  # noqa: E402
 
 ENUM_DDL = [
     """DO $$ BEGIN
@@ -155,8 +156,10 @@ def allocate_cpf(db: Session, used: set[str]) -> str:
 @pytest.fixture(autouse=True)
 def _reset_login_throttle() -> Generator[None, None, None]:
     login_throttle.clear()
+    whatsapp_test_throttle.clear()
     yield
     login_throttle.clear()
+    whatsapp_test_throttle.clear()
 
 
 @pytest.fixture(scope="session")

@@ -124,7 +124,7 @@ export function ClassCreatePage() {
                   size="large"
                   allowClear
                   placeholder="Selecione"
-                  options={teachers.map((t) => ({
+                  options={teachers.filter((t) => t.isActive !== false).map((t) => ({
                     value: String(t.id),
                     label: `${String(t.displayName)} (${String(t.roleLabel)})`,
                   }))}

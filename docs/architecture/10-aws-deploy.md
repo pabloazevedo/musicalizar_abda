@@ -221,8 +221,8 @@ Só a porta **80** publicada.
 | Serviço | Função | Env / notas |
 |---------|--------|-------------|
 | `db` | Postgres 16 Alpine | `POSTGRES_*`; volume `pgdata` |
-| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR`, opcionais `PDF_SIGNING_P12_B64`/`PDF_SIGNING_P12_PASSWORD`, `RETENTION_YEARS` |
-| `worker` | `python -m app.worker` | Mesmo DB/S3; `RUN_SEED=false` |
+| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR`, opcionais `PDF_SIGNING_P12_B64`/`PDF_SIGNING_P12_PASSWORD`, `RETENTION_YEARS`, opcional `SETTINGS_ENCRYPTION_KEY` |
+| `worker` | `python -m app.worker` | Mesmo DB/S3, `JWT_ACCESS_SECRET` e `SETTINGS_ENCRYPTION_KEY` (lê o token do WhatsApp); `RUN_SEED=false` |
 | `web` | nginx SPA | `VITE_APP_VERSION`; `80:80`; proxy `/api/` → `api:3000` |
 
 Volumes: `pgdata`, `uploads` (cache local; canônico em S3 com `STORAGE_BACKEND=s3`).

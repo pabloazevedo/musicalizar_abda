@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.access import assert_class_group_access
+from app.core.br_validators import is_valid_brazilian_mobile_e164
 from app.core.deps import get_current_user
 from app.core.rbac import AuthUser, is_staff
 from app.db.session import get_db
@@ -14,6 +15,7 @@ from app.models.enums import NoticeSegment
 from app.schemas.common import CreateNoticeIn
 from app.services.serialize import job_public
 from app.services.whatsapp import create_skipped_or_pending
+from app.services.whatsapp_settings import load_settings
 
 router = APIRouter(prefix="/notices", tags=["notices"])
 
@@ -38,7 +40,9 @@ def _recipients(db: Session, user: AuthUser, dto: CreateNoticeIn) -> list[dict]:
 
     if dto.segment == NoticeSegment.MY_STUDENTS:
         if is_staff(user):
-            students = db.scalars(select(Student)).all()
+            students = db.scalars(
+                select(Student).where(Student.archived_at.is_(None), Student.anonymized_at.is_(None))
+            ).all()
         else:
             students = db.scalars(
                 select(Student).where(
@@ -72,6 +76,15 @@ def create_notice(
                 detail={"code": "VALIDATION_ERROR", "message": "classGroupId required"},
             )
         assert_class_group_access(db, user, dto.classGroupId)
+
+    if dto.segment == NoticeSegment.EXPLICIT_PHONES:
+        if not is_staff(user):
+            raise HTTPException(status_code=403, detail={"code": "FORBIDDEN", "message": "Staff only"})
+        if not all(is_valid_brazilian_mobile_e164(p) for p in dto.phones or []):
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "VALIDATION_ERROR", "message": "Telefone inválido em phones"},
+            )
 
     notice = Notice(
         created_by_user_id=UUID(user.user_id),
@@ -117,6 +130,16 @@ def create_notice(
             "jobsCreated": len(jobs),
         }
     }
+
+
+@router.get("/channel")
+def notice_channel(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[AuthUser, Depends(get_current_user)],
+):
+    """Estado do envio visível a quem escreve avisos, sem dados da configuração."""
+    cfg = load_settings(db)
+    return {"data": {"mode": cfg.provider, "paused": not (cfg.sending_enabled and cfg.can_send())}}
 
 
 @router.get("/{notice_id}/jobs")

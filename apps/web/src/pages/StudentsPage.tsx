@@ -233,7 +233,7 @@ export function StudentsPage() {
             {classes.map((c) => (
               <Tag
                 key={`${c.classGroupId}-${c.status}`}
-                color={c.status === 'PAUSED' ? 'warning' : 'processing'}
+                className={`abda-class-tag${c.status === 'PAUSED' ? ' abda-class-tag--paused' : ''}`}
                 style={{ marginInlineEnd: 0 }}
               >
                 <Link to="/turmas" state={{ selectedClassId: c.classGroupId }}>
@@ -355,7 +355,7 @@ export function StudentsPage() {
                 {counts.pending} pendente{counts.pending === 1 ? '' : 's'}
               </Tag>
               <Tag
-                color="processing"
+                className="abda-class-tag"
                 style={{ cursor: 'pointer' }}
                 onClick={() => {
                   setEnrollFilter('WITH');

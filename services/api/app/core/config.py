@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     jwt_access_secret: str = DEFAULT_JWT_SECRET
     jwt_access_ttl_seconds: int = 900
     whatsapp_gateway: str = "fake"
+    whatsapp_cloud_token: str = ""
+    whatsapp_cloud_phone_number_id: str = ""
+    whatsapp_cloud_api_version: str = ""
+    settings_encryption_key: str = ""
     run_seed: bool = False
     port: int = 3000
 

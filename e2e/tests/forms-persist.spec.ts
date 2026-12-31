@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
+  configureWhatsAppViaUi,
   createAdultStudentViaUi,
+  createAndEditTeacherViaUi,
   createClassViaUi,
   createNoticeViaUi,
   createServicePauseViaUi,
@@ -41,5 +43,13 @@ test.describe('Preenchimento via interface + persistência', () => {
     await page.reload();
     await page.getByRole('tab', { name: 'Pausas de serviço' }).click();
     await expect(page.getByText(pauseName, { exact: true })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('cadastra, edita e desativa professor transferindo a turma', async ({ page }) => {
+    await createAndEditTeacherViaUi(page, tag);
+  });
+
+  test('configura o WhatsApp e reflete a pausa na tela de avisos', async ({ page }) => {
+    await configureWhatsAppViaUi(page);
   });
 });

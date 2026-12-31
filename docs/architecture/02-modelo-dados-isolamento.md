@@ -258,6 +258,18 @@ erDiagram
 
 **Índice:** `(status, next_attempt_at)` para o worker.
 
+### `whatsapp_settings` (linha única, `id = 1`)
+| Coluna | Tipo | Notas |
+|--------|------|-------|
+| provider | text | `fake` \| `cloud` |
+| sending_enabled | bool | `false` segura a fila |
+| phone_number_id / api_version | text | Cloud API da Meta |
+| access_token_encrypted | text null | Fernet; chave de `SETTINGS_ENCRYPTION_KEY` ou derivada de `JWT_ACCESS_SECRET` |
+| message_format | text | `template` \| `text` |
+| template_name / template_language / template_params | text / text / int | modelo aprovado |
+| last_check_at / last_check_ok / last_check_detail | | último teste de conexão |
+| updated_by_user_id / updated_at | | |
+
 ### `student_documents`
 | Coluna | Tipo | Notas |
 |--------|------|-------|

@@ -335,6 +335,12 @@ def test_teacher_exports_without_filter_never_include_other_class(client: TestCl
         ("get", "/users", None),
         ("post", "/users", {"email": "x@test.abda", "displayName": "X", "password": "Senha1234!", "role": "COORDINATOR"}),
         ("get", "/teachers", None),
+        ("get", "/settings/whatsapp", None),
+        ("put", "/settings/whatsapp", {"provider": "fake"}),
+        ("delete", "/settings/whatsapp/token", None),
+        ("post", "/settings/whatsapp/check", None),
+        ("post", "/settings/whatsapp/test-message", {"phoneE164": "+5511987654321"}),
+        ("post", "/notices", {"title": "x", "body": "x", "segment": "EXPLICIT_PHONES", "phones": ["+5511987654321"]}),
         ("post", "/calendar/breaks", {"name": "Pausa", "startDate": "2026-07-01", "endDate": "2026-07-02"}),
         ("get", "/accountability/retention", None),
         ("post", "/accountability/retention/anonymize", {"studentIds": [str(uuid.uuid4())], "dryRun": True}),
@@ -401,6 +407,8 @@ def test_unauthenticated_requests_rejected(client: TestClient, world):
         f"/assessments/{world['assessmentA']}",
         "/accountability/indicators",
         "/users",
+        "/settings/whatsapp",
+        "/notices/channel",
     ):
         assert client.get(f"{API}{path}").status_code == 401, path
 

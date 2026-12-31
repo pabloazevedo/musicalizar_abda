@@ -1,10 +1,11 @@
 import { ReadOutlined } from '@ant-design/icons';
-import { Button, Select, Tabs, Tag, message } from 'antd';
+import { Button, ConfigProvider, Select, Tabs, Tag, message } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
+import { readableStatusTheme } from '../theme/abdaTheme';
 import { AssessmentPanel } from './AssessmentPanel';
 import { AttendancePanel } from './AttendancePanel';
 import { EnrollmentsPanel } from './EnrollmentsPanel';
@@ -12,6 +13,14 @@ import { EnrollmentsPanel } from './EnrollmentsPanel';
 type Row = Record<string, unknown>;
 
 export function ClassesPage() {
+  return (
+    <ConfigProvider theme={readableStatusTheme}>
+      <ClassesContent />
+    </ConfigProvider>
+  );
+}
+
+function ClassesContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [groups, setGroups] = useState<Row[]>([]);

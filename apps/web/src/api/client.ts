@@ -9,7 +9,76 @@ export type AuthUser = {
   isTeacher: boolean;
 };
 
+export type TeacherSummary = AuthUser & { isActive: boolean };
+
+export type TeacherAddress = {
+  cep: string | null;
+  addressStreet: string | null;
+  addressNumber: string | null;
+  addressComplement: string | null;
+  addressNeighborhood: string | null;
+  addressCity: string | null;
+  addressUf: string | null;
+};
+
+export type TeacherDetail = TeacherSummary & TeacherAddress & { cpf: string; phoneE164: string };
+
+export type WhatsAppMode = 'fake' | 'cloud';
+
+export type WhatsAppConfig = {
+  provider: WhatsAppMode;
+  sendingEnabled: boolean;
+  phoneNumberId: string | null;
+  apiVersion: string;
+  messageFormat: 'template' | 'text';
+  templateName: string | null;
+  templateLanguage: string;
+  templateParams: 0 | 1 | 2;
+};
+
+export type WhatsAppTestResult = { ok: boolean; detail: string };
+
+export type WhatsAppSettings = WhatsAppConfig & {
+  hasAccessToken: boolean;
+  accessTokenHint: string | null;
+  tokenUnreadable: boolean;
+  source: 'default' | 'env' | 'database';
+  lastCheck: (WhatsAppTestResult & { at: string }) | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+  queue: {
+    pending: number;
+    sentLast7Days: number;
+    failedLast7Days: number;
+    lastError: { message: string; at: string } | null;
+  };
+};
+
+export type NoticeChannel = { mode: WhatsAppMode; paused: boolean };
+
 type Json = Record<string, unknown>;
+
+type ValidationDetail = { loc?: (string | number)[]; msg?: string };
+
+export class ApiError extends Error {
+  readonly status: number;
+  /** Mensagens de validação da API por campo do corpo da requisição. */
+  readonly fieldErrors: Record<string, string>;
+
+  constructor(body: unknown, status: number) {
+    super(errorMessage(body, status));
+    this.status = status;
+    this.fieldErrors = {};
+    const details = (body as { error?: { details?: unknown } } | null)?.error?.details;
+    if (!Array.isArray(details)) return;
+    for (const d of details as ValidationDetail[]) {
+      const [where, field] = d.loc ?? [];
+      if (where === 'body' && typeof field === 'string' && d.msg) {
+        this.fieldErrors[field] ??= d.msg.replace(/^Value error, /, '');
+      }
+    }
+  }
+}
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
@@ -55,7 +124,7 @@ export class ApiClient {
     });
     const text = await res.text();
     const parsed = text ? (JSON.parse(text) as unknown) : {};
-    if (!res.ok) throw new Error(errorMessage(parsed, res.status));
+    if (!res.ok) throw new ApiError(parsed, res.status);
     return parsed as T;
   }
 
@@ -86,16 +155,27 @@ export class ApiClient {
     sessionStorage.removeItem('abda_user');
   }
 
+  updateSessionUser({ id, email, role, roleLabel, displayName, isTeacher }: AuthUser) {
+    this.user = { id, email, role, roleLabel, displayName, isTeacher };
+    sessionStorage.setItem('abda_user', JSON.stringify(this.user));
+  }
+
   listTeachers() {
-    return this.request<{ data: Json[] }>('GET', '/teachers').then((r) => r.data);
+    return this.request<{ data: TeacherSummary[] }>('GET', '/teachers').then((r) => r.data);
+  }
+
+  getTeacher(id: string) {
+    return this.request<{ data: TeacherDetail }>('GET', `/teachers/${id}`).then((r) => r.data);
   }
 
   createTeacher(payload: Json) {
-    return this.request<{ data: Json }>('POST', '/teachers', payload).then((r) => r.data);
+    return this.request<{ data: TeacherDetail }>('POST', '/teachers', payload).then((r) => r.data);
   }
 
   updateTeacher(id: string, payload: Json) {
-    return this.request<{ data: Json }>('PATCH', `/teachers/${id}`, payload).then((r) => r.data);
+    return this.request<{ data: TeacherDetail }>('PATCH', `/teachers/${id}`, payload).then(
+      (r) => r.data,
+    );
   }
 
   attachTeacher(payload: Json) {
@@ -307,6 +387,32 @@ export class ApiClient {
 
   updateAssessment(id: string, payload: Json) {
     return this.request<{ data: Json }>('PATCH', `/assessments/${id}`, payload).then((r) => r.data);
+  }
+
+  noticeChannel() {
+    return this.request<{ data: NoticeChannel }>('GET', '/notices/channel').then((r) => r.data);
+  }
+
+  getWhatsAppSettings() {
+    return this.request<{ data: WhatsAppSettings }>('GET', '/settings/whatsapp').then((r) => r.data);
+  }
+
+  saveWhatsAppSettings(payload: WhatsAppConfig & { accessToken?: string }) {
+    return this.request<{ data: WhatsAppSettings }>('PUT', '/settings/whatsapp', payload).then((r) => r.data);
+  }
+
+  removeWhatsAppToken() {
+    return this.request<{ data: WhatsAppSettings }>('DELETE', '/settings/whatsapp/token').then((r) => r.data);
+  }
+
+  checkWhatsApp() {
+    return this.request<{ data: WhatsAppSettings }>('POST', '/settings/whatsapp/check').then((r) => r.data);
+  }
+
+  sendWhatsAppTest(phoneE164: string) {
+    return this.request<{ data: WhatsAppTestResult }>('POST', '/settings/whatsapp/test-message', {
+      phoneE164,
+    }).then((r) => r.data);
   }
 
   createNotice(payload: Json) {
