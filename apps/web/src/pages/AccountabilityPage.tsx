@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   DatePicker,
   Form,
   Input,
@@ -21,6 +22,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
+import { DeliveryPanel } from './accountability/DeliveryPanel';
+import { IndicatorsPanel } from './accountability/IndicatorsPanel';
+import { RetentionPanel } from './accountability/RetentionPanel';
+import { TerritoryPanel } from './accountability/TerritoryPanel';
 
 type Row = Record<string, unknown>;
 
@@ -30,14 +35,22 @@ const PAUSE_KIND_OPTS = [
   { value: 'OTHER', label: 'Outra pausa' },
 ];
 
+type Signing = { configured: boolean; subject?: string | null };
+
 export function AccountabilityPage() {
   const [groups, setGroups] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [signing, setSigning] = useState<Signing>({ configured: false });
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setGroups(await api.listClassGroups());
+      const [classGroups, signingStatus] = await Promise.all([
+        api.listClassGroups(),
+        api.signingStatus(),
+      ]);
+      setGroups(classGroups);
+      setSigning(signingStatus as Signing);
     } finally {
       setLoading(false);
     }
@@ -72,36 +85,68 @@ export function AccountabilityPage() {
     <div>
       <PageHeader
         title="Prestação de contas"
-        subtitle="Artefatos mensais a partir das chamadas do dia (calendário Osasco/SP)."
+        subtitle="Indicadores, evidências mensais e pacote de entrega a partir das chamadas (calendário Osasco/SP)."
       />
       <div className="abda-surface-panel">
         <Tabs
           items={[
             {
-              key: 'sheet',
-              label: 'Lista de presença',
-              children: <AttendanceSheetForm groupOptions={groupOptions} />,
+              key: 'indicators',
+              label: 'Indicadores',
+              children: <IndicatorsPanel groupOptions={groupOptions} />,
             },
             {
-              key: 'csv',
-              label: 'Frequência CSV',
-              children: <AttendanceCsvForm groupOptions={groupOptions} />,
-            },
-            {
-              key: 'diary',
-              label: 'Diário de classe',
-              children: <DiaryForm groupOptions={groupOptions} />,
+              key: 'evidence',
+              label: 'Listas e diários',
+              children: (
+                <Tabs
+                  size="small"
+                  items={[
+                    {
+                      key: 'sheet',
+                      label: 'Lista de presença',
+                      children: <AttendanceSheetForm groupOptions={groupOptions} signing={signing} />,
+                    },
+                    {
+                      key: 'diary',
+                      label: 'Diário de classe',
+                      children: <DiaryForm groupOptions={groupOptions} signing={signing} />,
+                    },
+                    {
+                      key: 'csv',
+                      label: 'Frequência CSV',
+                      children: <AttendanceCsvForm groupOptions={groupOptions} />,
+                    },
+                  ]}
+                />
+              ),
             },
             {
               key: 'public',
-              label: 'Público atendido',
-              children: <ServedPublicPanel />,
+              label: 'Público e território',
+              children: (
+                <Tabs
+                  size="small"
+                  items={[
+                    { key: 'served', label: 'Público atendido', children: <ServedPublicPanel /> },
+                    { key: 'territory', label: 'Território', children: <TerritoryPanel /> },
+                  ]}
+                />
+              ),
+            },
+            {
+              key: 'delivery',
+              label: 'Pacote de entrega',
+              children: <DeliveryPanel groupOptions={groupOptions} signing={signing} />,
             },
             {
               key: 'pauses',
               label: 'Pausas de serviço',
               children: <ServicePausesPanel groupOptions={groupOptions} />,
             },
+            ...(api.isStaff
+              ? [{ key: 'retention', label: 'Retenção', children: <RetentionPanel /> }]
+              : []),
           ]}
         />
       </div>
@@ -109,22 +154,34 @@ export function AccountabilityPage() {
   );
 }
 
+function SignField({ signing }: { signing: Signing }) {
+  if (!signing.configured) return null;
+  return (
+    <Form.Item name="signed" valuePropName="checked" extra={signing.subject ?? undefined}>
+      <Checkbox>Assinar digitalmente (PAdES)</Checkbox>
+    </Form.Item>
+  );
+}
+
 function AttendanceSheetForm({
   groupOptions,
+  signing,
 }: {
   groupOptions: { value: string; label: string }[];
+  signing: Signing;
 }) {
   return (
     <Form
       layout="vertical"
       style={{ maxWidth: 420 }}
-      initialValues={{ month: dayjs(), classGroupId: groupOptions[0]?.value }}
-      onFinish={async (v: { classGroupId: string; month: Dayjs }) => {
+      initialValues={{ month: dayjs(), classGroupId: groupOptions[0]?.value, signed: signing.configured }}
+      onFinish={async (v: { classGroupId: string; month: Dayjs; signed?: boolean }) => {
         try {
           await api.downloadAttendanceSheetPdf({
             classGroupId: v.classGroupId,
             year: v.month.year(),
             month: v.month.month() + 1,
+            signed: v.signed,
           });
           message.success('PDF da lista de presença gerado');
         } catch (e) {
@@ -145,6 +202,7 @@ function AttendanceSheetForm({
       <Form.Item name="month" label="Mês/ano" rules={[{ required: true }]}>
         <DatePicker picker="month" style={{ width: '100%' }} />
       </Form.Item>
+      <SignField signing={signing} />
       <Button type="primary" htmlType="submit">
         Baixar lista de presença (PDF)
       </Button>
@@ -191,18 +249,25 @@ function AttendanceCsvForm({
   );
 }
 
-function DiaryForm({ groupOptions }: { groupOptions: { value: string; label: string }[] }) {
+function DiaryForm({
+  groupOptions,
+  signing,
+}: {
+  groupOptions: { value: string; label: string }[];
+  signing: Signing;
+}) {
   return (
     <Form
       layout="vertical"
       style={{ maxWidth: 420 }}
-      initialValues={{ month: dayjs(), classGroupId: groupOptions[0]?.value }}
-      onFinish={async (v: { classGroupId: string; month: Dayjs }) => {
+      initialValues={{ month: dayjs(), classGroupId: groupOptions[0]?.value, signed: signing.configured }}
+      onFinish={async (v: { classGroupId: string; month: Dayjs; signed?: boolean }) => {
         try {
           await api.downloadClassDiaryPdf({
             classGroupId: v.classGroupId,
             year: v.month.year(),
             month: v.month.month() + 1,
+            signed: v.signed,
           });
           message.success('Diário de classe gerado');
         } catch (e) {
@@ -216,6 +281,7 @@ function DiaryForm({ groupOptions }: { groupOptions: { value: string; label: str
       <Form.Item name="month" label="Mês/ano" rules={[{ required: true }]}>
         <DatePicker picker="month" style={{ width: '100%' }} />
       </Form.Item>
+      <SignField signing={signing} />
       <Button type="primary" htmlType="submit">
         Baixar PDF
       </Button>

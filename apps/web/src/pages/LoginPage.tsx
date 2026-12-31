@@ -1,6 +1,6 @@
 import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { BrandMark, ProductWordmark } from '../components/BrandMark';
 import { ABDA } from '../theme/abdaTheme';
@@ -79,7 +79,10 @@ export function LoginPage() {
           </Typography.Paragraph>
         </div>
         <Typography.Text style={{ position: 'relative', zIndex: 1, color: 'rgba(255,255,255,0.45)' }}>
-          v{APP_VERSION}
+          v{APP_VERSION} ·{' '}
+          <Link to="/transparencia" style={{ color: 'rgba(255,255,255,0.75)' }}>
+            Transparência
+          </Link>
         </Typography.Text>
       </section>
 

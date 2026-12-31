@@ -77,3 +77,38 @@ export const abdaTheme: ThemeConfig = {
     },
   },
 };
+
+/**
+ * Cores de status com contraste AA. As paletas que o AntD deriva de
+ * colorInfo e colorSuccess escuros e de colorWarning claro ficam ilegíveis.
+ */
+export const readableStatusTheme: ThemeConfig = {
+  token: {
+    colorTextSecondary: '#5c6b82',
+    colorInfo: '#24324f',
+    colorInfoBg: '#e8eef8',
+    colorInfoBorder: '#c3cfe4',
+    colorSuccess: '#0a6b33',
+    colorSuccessBg: '#e5f4ea',
+    colorSuccessBorder: '#a9d8b9',
+    colorWarning: '#7a4a00',
+    colorWarningBg: '#fff3d6',
+    colorWarningBorder: '#ebc46a',
+    colorError: '#b42318',
+    colorErrorBg: '#fdecea',
+    colorErrorBorder: '#f1b5af',
+    colorErrorHover: '#912018',
+    colorErrorActive: '#7a1a14',
+  },
+  components: {
+    Segmented: {
+      itemColor: '#4a5670',
+      itemHoverColor: ABDA.primaryDeep,
+      itemSelectedColor: ABDA.primaryDeep,
+    },
+    Tag: {
+      defaultBg: '#f1f3f6',
+      defaultColor: '#3f4a60',
+    },
+  },
+};

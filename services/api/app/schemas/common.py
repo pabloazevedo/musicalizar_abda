@@ -156,6 +156,17 @@ class UpdateTeacherIn(AddressMixin):
     isActive: bool | None = None
     password: str | None = Field(default=None, min_length=8)
     role: Role | None = None
+    transferClassesTo: UUID | None = None
+
+    @field_validator("displayName")
+    @classmethod
+    def _name(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) < 2:
+            raise ValueError("Nome deve ter ao menos 2 caracteres")
+        return v
 
     @field_validator("cpf")
     @classmethod

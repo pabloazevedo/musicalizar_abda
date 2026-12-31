@@ -27,6 +27,16 @@ docker compose -f "$COMPOSE_TEST" run --rm --no-deps api-unit
 echo "== api-integration =="
 docker compose -f "$COMPOSE_TEST" run --rm api-integration
 
+echo "== api-security (anti-IDOR, RBAC, força bruta) =="
+docker compose -f "$COMPOSE_TEST" run --rm api-security
+
+echo "== deps-audit (pip-audit + npm audit: CVEs conhecidas) =="
+docker compose -f "$COMPOSE_TEST" run --rm --no-deps deps-audit-api
+docker compose -f "$COMPOSE_TEST" run --rm --no-deps deps-audit-web
+
+echo "== secrets-scan (gitleaks: histórico git + árvore de trabalho) =="
+docker compose -f "$COMPOSE_TEST" run --rm --no-deps secrets-scan
+
 echo "== cleanup =="
 docker compose -f "$COMPOSE_TEST" down -v --remove-orphans >/dev/null 2>&1 || true
 

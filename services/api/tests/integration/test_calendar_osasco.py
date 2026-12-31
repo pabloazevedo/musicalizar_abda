@@ -5,10 +5,13 @@ from __future__ import annotations
 import uuid
 from datetime import date, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.conftest import auth_header
+
+pytestmark = pytest.mark.integration
 
 
 def test_calendar_day_and_service_pause_on_sheet(

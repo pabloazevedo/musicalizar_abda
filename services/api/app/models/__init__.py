@@ -12,6 +12,7 @@ from app.models.entities import (
     StudentDocument,
     Teacher,
     User,
+    WhatsAppSettings,
 )
 from app.models.enums import (
     AttendanceStatus,
@@ -52,4 +53,5 @@ __all__ = [
     "StudentDocumentKind",
     "Teacher",
     "User",
+    "WhatsAppSettings",
 ]

@@ -136,6 +136,11 @@ export async function expectClassPersisted(page: Page, className: string) {
 
 export async function createNoticeViaUi(page: Page, tag: string) {
   const title = `UI Aviso ${tag}`;
+  const channel = await apiCall<{ mode: string; paused: boolean }>(page, 'GET', '/notices/channel');
+  expect(channel, 'O teste de avisos só roda com o WhatsApp em simulação e a fila ativa').toEqual({
+    mode: 'fake',
+    paused: false,
+  });
   await page.goto('/avisos');
   await expect(page.getByText('Novo aviso')).toBeVisible();
   await page.getByLabel('Título').fill(title);
@@ -188,4 +193,154 @@ export async function createServicePauseViaUi(page: Page, tag: string) {
   expect(pauseResp.ok(), `POST /calendar/breaks -> ${pauseResp.status()}`).toBeTruthy();
   await expect(panel.getByText(pauseName, { exact: true })).toBeVisible({ timeout: 15_000 });
   return pauseName;
+}
+
+export async function apiCall<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const token = sessionStorage.getItem('abda_token');
+      const res = await fetch(`/api/v1${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}`);
+      return (await res.json()).data;
+    },
+    { method, path, body },
+  );
+}
+
+export async function createAndEditTeacherViaUi(page: Page, tag: string) {
+  const name = `UI Prof ${tag}`;
+  const email = `${tag}@abda.org`;
+  const cpf = uniqueCpf(`teacher-${tag}`);
+  const form = page.locator('form');
+  const findRow = async (text: string) => {
+    await expect(page).toHaveURL(/\/professores$/);
+    await page.getByLabel('Buscar professor').fill(text);
+    return page.getByRole('row').filter({ hasText: text });
+  };
+
+  await page.goto('/professores');
+  await page.getByRole('button', { name: 'Novo professor' }).click();
+  await expect(page).toHaveURL(/\/professores\/novo$/);
+  await form.getByLabel('Nome completo').fill(name);
+  await form.getByLabel('E-mail de acesso').fill(email);
+  await form.getByRole('button', { name: 'Gerar senha' }).click();
+  await form.getByLabel('CPF').fill('12345678900');
+  await form.getByLabel('Celular').fill('11987654321');
+  await expect(form.getByText('CPF inválido')).toBeVisible();
+  await form.getByLabel('CPF').fill(cpf);
+  await expect(form.getByLabel('Celular')).toHaveValue('(11) 98765-4321');
+  await expect(form.getByText('Tudo pronto para cadastrar')).toBeVisible();
+  const [created] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/teachers') && r.request().method() === 'POST'),
+    form.getByRole('button', { name: 'Cadastrar professor' }).click(),
+  ]);
+  expect(created.status()).toBe(201);
+  const teacherId = (await created.json()).data.id as string;
+  await expect(page).toHaveURL(/\/professores$/);
+
+  const group = await apiCall<{ id: string }>(page, 'POST', '/class-groups', {
+    name: `UI Turma ${tag}-prof`,
+    instrumentOrSubject: 'Flauta',
+    teacherId,
+  });
+
+  const edited = `${name} editado`;
+  await (await findRow(name)).getByRole('button', { name: `Editar ${name}` }).click();
+  await expect(page).toHaveURL(new RegExp(`/professores/${teacherId}/editar$`));
+  await expect(form.getByLabel('E-mail de acesso')).toBeDisabled();
+  await expect(form.getByLabel('CPF')).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+  await form.getByLabel('Nome completo').fill(edited);
+  await form.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(form.getByText('Sair sem salvar?')).toBeVisible();
+  await form.getByRole('button', { name: 'Continuar editando' }).click();
+
+  await form.getByRole('button', { name: 'Revelar dados' }).click();
+  await expect(form.getByLabel('CPF')).toHaveValue(cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'));
+  await form.getByLabel('Celular').fill('11912345678');
+  await form.getByRole('button', { name: /Adicionar endereço/ }).click();
+  await form.getByLabel('CEP').fill('06093000');
+  await form.getByRole('button', { name: 'Ocultar' }).click();
+  await form.getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(form.getByText('Obrigatório no endereço').first()).toBeVisible();
+  await form.getByLabel('Logradouro').fill('Rua A');
+  await form.getByLabel('Número').fill('100');
+  await form.getByLabel('Bairro').fill('Centro');
+  await form.getByLabel('Cidade').fill('Osasco');
+  await form.getByLabel('UF').fill('SP');
+  await form.getByLabel('UF').press('Enter');
+
+  await form.getByRole('switch').click();
+  await expect(form.getByText('responsável por 1 turma ativa')).toBeVisible();
+  const me = await page.evaluate(() => JSON.parse(sessionStorage.getItem('abda_user') ?? '{}'));
+  await form.getByLabel('Transferir turmas para (opcional)').fill(me.displayName);
+  await form.getByLabel('Transferir turmas para (opcional)').press('Enter');
+  await form.getByRole('button', { name: 'Salvar e desativar' }).click();
+  await expect(page).toHaveURL(/\/professores$/);
+
+  await page.reload();
+  const row = await findRow(edited);
+  await expect(row.getByText('Inativo')).toBeVisible();
+  await row.getByRole('button', { name: `Editar ${edited}` }).click();
+  await form.getByRole('button', { name: 'Revelar dados' }).click();
+  await expect(form.getByLabel('Celular')).toHaveValue('(11) 91234-5678');
+  await expect(form.getByLabel('CEP')).toHaveValue('06093-000');
+  await expect(form.getByLabel('Cidade')).toHaveValue('Osasco');
+
+  const moved = await apiCall<{ teacherId: string }>(page, 'GET', `/class-groups/${group.id}`);
+  expect(moved.teacherId).toBe(me.id);
+}
+
+/** Mantém o modo simulação e só grava credenciais fictícias se não houver nenhuma salva. */
+export async function configureWhatsAppViaUi(page: Page) {
+  type Settings = Record<string, unknown> & { provider: string; hasAccessToken: boolean; sendingEnabled: boolean };
+  const path = '/settings/whatsapp';
+  const before = await apiCall<Settings>(page, 'GET', path);
+  const form = page.locator('form');
+  const aside = page.getByRole('complementary', { name: 'Situação do WhatsApp' });
+
+  await page.goto('/configuracoes');
+  await expect(form.getByRole('heading', { name: 'Envio de avisos' })).toBeVisible();
+  if (before.provider !== 'fake' || before.hasAccessToken || before.phoneNumberId || !before.sendingEnabled) return;
+
+  try {
+    await form.getByText('Envio real', { exact: true }).click();
+    await form.getByRole('button', { name: 'Salvar configurações' }).click();
+    await expect(form.getByText('Informe o ID do número')).toBeVisible();
+    await expect(form.getByText('Informe o token de acesso')).toBeVisible();
+
+    await form.getByLabel('ID do número de telefone').fill('1234567890');
+    await form.getByLabel('Token de acesso').fill(`${'x'.repeat(24)}4321`);
+    await form.getByLabel('Nome do modelo').fill('Aviso Teste');
+    await expect(form.getByLabel('Nome do modelo')).toHaveValue('aviso_teste');
+    await form.getByRole('button', { name: 'Salvar configurações' }).click();
+    await expect(form.getByText('Ativar o envio real?')).toBeVisible();
+    await form.getByRole('button', { name: 'Voltar' }).click();
+
+    await form.getByText('Simulação', { exact: true }).click();
+    await form.getByRole('switch', { name: 'Fila ativa' }).click();
+    await form.getByRole('button', { name: 'Salvar configurações' }).click();
+    await expect(form.getByText('final 4321')).toBeVisible();
+
+    await page.reload();
+    await expect(form.getByLabel('ID do número de telefone')).toHaveValue('1234567890');
+    await expect(form.getByLabel('Token de acesso')).toHaveCount(0);
+    await expect(aside.getByText('Envio pausado', { exact: true })).toBeVisible();
+    await expect(aside.getByRole('button', { name: /Testar conexão/ })).toBeEnabled();
+
+    await page.goto('/avisos');
+    await expect(page.getByText('O envio de WhatsApp está pausado')).toBeVisible();
+    await page.getByRole('link', { name: 'Configurar WhatsApp' }).click();
+
+    await form.getByRole('button', { name: 'Remover' }).click();
+    await page.getByRole('tooltip').getByRole('button', { name: 'Remover' }).click();
+    await expect(form.getByLabel('Token de acesso')).toBeVisible();
+  } finally {
+    await apiCall(page, 'DELETE', `${path}/token`);
+    await apiCall(page, 'PUT', path, before);
+  }
 }

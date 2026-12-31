@@ -6,12 +6,15 @@ import uuid
 from datetime import date, timedelta
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog
 from tests.conftest import auth_header
+
+pytestmark = pytest.mark.integration
 
 
 def _create_authorized_student(client: TestClient, headers: dict[str, str], cpf: str) -> str:

@@ -111,6 +111,10 @@ cmd_bootstrap() {
 
   local jwt="${JWT_ACCESS_SECRET:-$(openssl rand -hex 32)}"
   local pgpass="${POSTGRES_PASSWORD:-$(openssl rand -hex 16)}"
+  local seed_pass=""
+  if [[ "${RUN_SEED:-true}" == "true" ]]; then
+    seed_pass="${SEED_ACCOUNT_PASSWORD:-$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-20)}"
+  fi
 
   echo "== empacotando código =="
   local archive
@@ -129,7 +133,7 @@ cmd_bootstrap() {
     scp -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" \
       "$ROOT/scripts/aws-host-bootstrap.sh" "ec2-user@${ip}:/tmp/aws-host-bootstrap.sh"
     ssh -o StrictHostKeyChecking=accept-new -i "$SSH_KEY" "ec2-user@${ip}" \
-      "sudo bash /tmp/aws-host-bootstrap.sh '${bucket}' '${AWS_REGION}' '${jwt}' '${pgpass}' '${RUN_SEED:-true}'"
+      "sudo bash /tmp/aws-host-bootstrap.sh '${bucket}' '${AWS_REGION}' '${jwt}' '${pgpass}' '${RUN_SEED:-true}' '${seed_pass}'"
   else
     echo "Sem SSH_KEY — use SSM SendCommand"
     aws ssm send-command \
@@ -148,6 +152,11 @@ cmd_bootstrap() {
   rm -f "$archive"
   echo "== app: http://${ip} =="
   echo "Guarde POSTGRES_PASSWORD / JWT (gerados se não definidos no ambiente)."
+  if [[ -n "$seed_pass" && -z "${SEED_ACCOUNT_PASSWORD:-}" ]]; then
+    echo "Senha inicial das contas da seed (coord, analista, professores) — exibida só agora:"
+    echo "  ${seed_pass}"
+    echo "Troque as senhas após o primeiro acesso; ela não fica gravada no servidor."
+  fi
 }
 
 cmd_status() {

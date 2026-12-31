@@ -7,6 +7,11 @@ REGION="${2:?region}"
 JWT="${3:?jwt}"
 PGPASS="${4:?pg password}"
 SEED="${5:-true}"
+SEED_PASS="${6:-}"
+if [[ "$SEED" == "true" && ${#SEED_PASS} -lt 12 ]]; then
+  echo "RUN_SEED=true exige senha inicial das contas (6º argumento, mín. 12 caracteres)" >&2
+  exit 1
+fi
 
 APP_DIR=/opt/musicalizar/app
 mkdir -p "$APP_DIR"
@@ -25,6 +30,7 @@ POSTGRES_DB=musicalizar
 JWT_ACCESS_SECRET=${JWT}
 WHATSAPP_GATEWAY=fake
 RUN_SEED=${SEED}
+SEED_ACCOUNT_PASSWORD=${SEED_PASS}
 APP_VERSION=$(tr -d '[:space:]' <"$APP_DIR/VERSION" 2>/dev/null || echo 0.0.0)
 EOF
 
@@ -42,9 +48,16 @@ else
 fi
 "${COMPOSE[@]}" -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build
 
-# Após o primeiro seed, desliga para não reprocessar em reinícios
+# Após o primeiro seed: desliga a seed e tira a senha inicial do disco e do container
 if [[ "$SEED" == "true" ]]; then
-  sed -i 's/^RUN_SEED=true$/RUN_SEED=false/' "$APP_DIR/.env.aws" || true
+  echo "Aguardando a seed terminar (API saudável)..."
+  for _ in $(seq 1 90); do
+    curl -fsS http://localhost/api/v1/version >/dev/null 2>&1 && break
+    sleep 2
+  done
+  sed -i -e 's/^RUN_SEED=true$/RUN_SEED=false/' -e '/^SEED_ACCOUNT_PASSWORD=/d' "$APP_DIR/.env.aws"
+  "${COMPOSE[@]}" -f docker/docker-compose.aws.yml --env-file .env.aws up -d api
 fi
+chmod 600 "$APP_DIR/.env.aws"
 
 echo "Bootstrap OK — http://$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 || echo localhost)"

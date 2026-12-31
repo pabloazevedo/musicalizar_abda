@@ -4,6 +4,7 @@ import {
   LogoutOutlined,
   MenuOutlined,
   ReadOutlined,
+  SettingOutlined,
   TeamOutlined,
   UserOutlined,
   UsergroupAddOutlined,
@@ -45,6 +46,14 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Professores',
     subtitle: 'Perfis docentes e papéis no sistema.',
   },
+  '/professores/novo': {
+    title: 'Novo professor',
+    subtitle: 'Cadastre dados e acesso de quem dá aula.',
+  },
+  '/professores/editar': {
+    title: 'Editar professor',
+    subtitle: 'Atualize dados, acesso e informações pessoais.',
+  },
   '/usuarios': {
     title: 'Usuários',
     subtitle: 'Coordenação, analistas e vínculo docente.',
@@ -53,9 +62,13 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
     title: 'Avisos',
     subtitle: 'Comunicados WhatsApp para turmas e alunos do seu escopo.',
   },
+  '/configuracoes': {
+    title: 'Configurações',
+    subtitle: 'Integrações e preferências do sistema.',
+  },
   '/prestacao-contas': {
     title: 'Prestação de contas',
-    subtitle: 'Listas de presença, frequência, público atendido e diário.',
+    subtitle: 'Indicadores, listas, diários, território e pacote de entrega.',
   },
 };
 
@@ -100,6 +113,15 @@ export function AppShell() {
       icon: <FileProtectOutlined />,
       label: <Link to="/prestacao-contas">Prestação de contas</Link>,
     },
+    ...(api.isStaff
+      ? [
+          {
+            key: '/configuracoes',
+            icon: <SettingOutlined />,
+            label: <Link to="/configuracoes">Configurações</Link>,
+          },
+        ]
+      : []),
   ];
 
   const selected =
@@ -107,8 +129,10 @@ export function AppShell() {
       .sort((a, b) => b.key.length - a.key.length)
       .find((i) => location.pathname.startsWith(i.key))?.key ?? '/turmas';
   const editStudent = /^\/alunos\/[^/]+\/editar$/.test(location.pathname);
+  const editTeacher = /^\/professores\/[^/]+\/editar$/.test(location.pathname);
   const meta =
     (editStudent ? TITLES['/alunos/editar'] : undefined) ??
+    (editTeacher ? TITLES['/professores/editar'] : undefined) ??
     TITLES[location.pathname] ??
     TITLES[selected] ??
     TITLES['/turmas'];

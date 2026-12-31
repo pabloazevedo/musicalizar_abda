@@ -14,11 +14,19 @@ def hash_password(password: str) -> str:
     return _ph.hash(password)
 
 
+_DUMMY_HASH = _ph.hash("timing-equalizer-not-a-password")
+
+
 def verify_password(password_hash: str, password: str) -> bool:
     try:
         return _ph.verify(password_hash, password)
     except argon2.exceptions.VerifyMismatchError:
         return False
+
+
+def burn_password_check(password: str) -> None:
+    """Mesmo custo do Argon2 quando o usuário não existe (evita enumeração por tempo)."""
+    verify_password(_DUMMY_HASH, password)
 
 
 def create_access_token(*, sub: str, email: str, role: str, is_teacher: bool) -> str:

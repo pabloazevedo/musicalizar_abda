@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.config import get_settings
 from app.core.errors import http_exception_handler, validation_exception_handler
 from app.core.version import get_version, version_payload
 from app.routers import (
@@ -11,12 +12,16 @@ from app.routers import (
     calendar,
     class_groups,
     notices,
+    public,
+    settings as settings_router,
     students,
     teachers,
     users,
 )
 
-app = FastAPI(title="Musicalizar - Abda API", version=get_version())
+settings = get_settings()
+_docs = {} if not settings.is_production else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="Musicalizar - Abda API", version=get_version(), **_docs)
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
@@ -30,6 +35,8 @@ app.include_router(assessments.router, prefix=PREFIX)
 app.include_router(notices.router, prefix=PREFIX)
 app.include_router(accountability.router, prefix=PREFIX)
 app.include_router(calendar.router, prefix=PREFIX)
+app.include_router(public.router, prefix=PREFIX)
+app.include_router(settings_router.router, prefix=PREFIX)
 
 
 @app.get("/health")

@@ -7,9 +7,12 @@ import { ClassCreatePage } from './pages/ClassCreatePage';
 import { ClassesPage } from './pages/ClassesPage';
 import { LoginPage } from './pages/LoginPage';
 import { NoticesPage } from './pages/NoticesPage';
+import { PublicTransparencyPage } from './pages/PublicTransparencyPage';
+import { SettingsPage } from './pages/settings/SettingsPage';
 import { StudentCreatePage } from './pages/StudentCreatePage';
 import { StudentsPage } from './pages/StudentsPage';
 import { TeachersPage } from './pages/TeachersPage';
+import { TeacherFormPage } from './pages/teachers/TeacherFormPage';
 import { UsersPage } from './pages/UsersPage';
 import { api } from './api/client';
 
@@ -33,6 +36,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/transparencia" element={<PublicTransparencyPage />} />
       <Route
         path="/"
         element={
@@ -56,11 +60,35 @@ export default function App() {
           }
         />
         <Route
+          path="professores/novo"
+          element={
+            <StaffOnly>
+              <TeacherFormPage />
+            </StaffOnly>
+          }
+        />
+        <Route
+          path="professores/:teacherId/editar"
+          element={
+            <StaffOnly>
+              <TeacherFormPage />
+            </StaffOnly>
+          }
+        />
+        <Route
           path="usuarios"
           element={
             <AnalystOnly>
               <UsersPage />
             </AnalystOnly>
+          }
+        />
+        <Route
+          path="configuracoes"
+          element={
+            <StaffOnly>
+              <SettingsPage />
+            </StaffOnly>
           }
         />
         <Route path="avisos" element={<NoticesPage />} />

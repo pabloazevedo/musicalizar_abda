@@ -132,6 +132,8 @@ class Student(Base):
     institute_representative_name: Mapped[str | None] = mapped_column(String)
     notes: Mapped[str | None] = mapped_column(Text)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Retenção LGPD: dados pessoais removidos após o prazo de guarda; frequência preservada
+    anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
@@ -447,4 +449,30 @@ class CalendarBreak(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class WhatsAppSettings(Base):
+    """Configuração única (id=1) do envio de avisos por WhatsApp."""
+
+    __tablename__ = "whatsapp_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False, default=1)
+    provider: Mapped[str] = mapped_column(String, nullable=False, default="fake")
+    sending_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    phone_number_id: Mapped[str | None] = mapped_column(String)
+    api_version: Mapped[str] = mapped_column(String, nullable=False)
+    access_token_encrypted: Mapped[str | None] = mapped_column(Text)
+    message_format: Mapped[str] = mapped_column(String, nullable=False, default="template")
+    template_name: Mapped[str | None] = mapped_column(String)
+    template_language: Mapped[str] = mapped_column(String, nullable=False, default="pt_BR")
+    template_params: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    last_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_check_ok: Mapped[bool | None] = mapped_column(Boolean)
+    last_check_detail: Mapped[str | None] = mapped_column(Text)
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

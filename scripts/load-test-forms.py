@@ -379,9 +379,15 @@ def summarize(results: list[WorkerResult]) -> int:
 def main() -> int:
     # sanity login
     try:
-        login()
+        token = login()
     except Exception as exc:  # noqa: BLE001
         print(f"login failed: {exc}", file=sys.stderr)
+        return 2
+
+    channel = httpx.get(f"{API}/notices/channel", headers={"Authorization": f"Bearer {token}"}, timeout=TIMEOUT)
+    channel.raise_for_status()
+    if channel.json()["data"]["mode"] != "fake":
+        print("abortado: o WhatsApp está em envio real; volte para o modo simulação", file=sys.stderr)
         return 2
 
     t0 = time.perf_counter()

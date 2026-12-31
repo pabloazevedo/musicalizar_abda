@@ -15,15 +15,17 @@ os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+psycopg://musicalizar:musicalizar@localhost:5432/musicalizar",
 )
-os.environ.setdefault("JWT_ACCESS_SECRET", "test-access-secret")
+os.environ.setdefault("JWT_ACCESS_SECRET", "test-access-secret-0123456789abcdef")
 os.environ.setdefault("UPLOADS_DIR", "/tmp/musicalizar-abda-uploads")
 
+from app.core.rate_limit import login_throttle  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Student, Teacher, User  # noqa: E402
 from app.models.enums import Role  # noqa: E402
+from app.routers.settings import whatsapp_test_throttle  # noqa: E402
 
 ENUM_DDL = [
     """DO $$ BEGIN
@@ -78,6 +80,7 @@ STUDENT_COLUMN_DDL = [
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS signer_full_name VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS institute_representative_name VARCHAR',
     'ALTER TABLE students ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ',
+    'ALTER TABLE students ADD COLUMN IF NOT EXISTS anonymized_at TIMESTAMPTZ',
 ]
 
 ONDA1_COLUMN_DDL = [
@@ -148,6 +151,15 @@ def allocate_cpf(db: Session, used: set[str]) -> str:
         used.add(cpf)
         return cpf
     raise RuntimeError("Sem CPF de teste disponível na pool")
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_throttle() -> Generator[None, None, None]:
+    login_throttle.clear()
+    whatsapp_test_throttle.clear()
+    yield
+    login_throttle.clear()
+    whatsapp_test_throttle.clear()
 
 
 @pytest.fixture(scope="session")

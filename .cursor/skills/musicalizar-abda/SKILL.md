@@ -44,6 +44,8 @@ Seed local: ver tabela de contas no `README.md` (não versionar senhas neste ski
 - **Alunos** (`StudentsPage` + `StudentCreatePage`)
   - Lista: busca, filtros, turmas ativas, export sem CPF; deep-link `?q=&auth=`
   - Ficha: revelar dados sensíveis (CPF/RG/telefones/endereço) só sob demanda
+- **Professores** (`TeachersPage` + `pages/teachers/TeacherFormPage`): cadastro e edição em página própria (`/professores/novo`, `/professores/:id/editar`); `GET /teachers` sem PII, detalhe só ao revelar
+- **Configurações** (`pages/settings/SettingsPage`, staff): conexão WhatsApp Cloud API em `whatsapp_settings`; token criptografado e nunca retornado. Testes que disparam avisos exigem modo `fake`
 - **Prestação** — diários / público atendido (PDF/CSV)
 - **Calendário** — feriados BR/SP/Osasco + pausas `SERVICE_PAUSE` por turma
 

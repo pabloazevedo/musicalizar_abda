@@ -169,6 +169,7 @@ export SSH_KEY=/path/to/key.pem
 | `JWT_ACCESS_SECRET` | gerado | Auth API |
 | `POSTGRES_PASSWORD` | gerado | DB |
 | `RUN_SEED` | `true` | Seed no 1º bootstrap; host passa a `false` depois |
+| `SEED_ACCOUNT_PASSWORD` | gerado (20 caracteres) | Senha inicial de todas as contas da seed; exibida uma vez no fim do bootstrap e apagada do host |
 | `REPO_URL` | — | Citado no usage; bootstrap atual usa **tar local**, não clone |
 | `APP_URL` | — | Override base do `aws-smoke.sh` |
 
@@ -179,12 +180,14 @@ export SSH_KEY=/path/to/key.pem
 Com `SSH_KEY`:
 
 1. Lê outputs `PublicIP`, `InstanceId`, `UploadsBucketName`
-2. Gera JWT / senha Postgres se omitidos
+2. Gera JWT, senha Postgres e senha inicial da seed se omitidos
 3. Empacota repo (`tar`; exclui `.git`, `node_modules`, `__pycache__`, `.venv`, `apps/web/dist`)
 4. `scp` tarball + script → `ec2-user@EIP`
-5. `sudo bash aws-host-bootstrap.sh <bucket> <region> <jwt> <pgpass> <seed>`
+5. `sudo bash aws-host-bootstrap.sh <bucket> <region> <jwt> <pgpass> <seed> <senha-seed>`
 
-No host: extrai em `/opt/musicalizar/app`, escreve `.env.aws`, `docker compose -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build`. Se seed=true, altera `.env.aws` para `RUN_SEED=false` após o up.
+No host: extrai em `/opt/musicalizar/app`, escreve `.env.aws` (modo 600), `docker compose -f docker/docker-compose.aws.yml --env-file .env.aws up -d --build`. Se seed=true, espera a API responder, troca para `RUN_SEED=false`, apaga `SEED_ACCOUNT_PASSWORD` do `.env.aws` e recria o container da API sem ela.
+
+A API roda com `APP_ENV=production`: recusa `JWT_ACCESS_SECRET` padrão ou com menos de 32 caracteres, desliga `/docs` e a seed não aceita as senhas de demonstração.
 
 ### `.env.aws` (gerado)
 
@@ -201,6 +204,14 @@ RUN_SEED=true|false
 APP_VERSION=…   # de VERSION
 ```
 
+Opcional (Onda 3): para assinar os PDFs de prestação de contas (PAdES), acrescente as linhas abaixo ao `.env.aws` no host e rode `up -d` de novo. O certificado deve ser o e-CNPJ A1 da ONG em base64, de preferência lido do SSM Parameter Store e nunca versionado.
+
+```
+PDF_SIGNING_P12_B64=…
+PDF_SIGNING_P12_PASSWORD=…
+RETENTION_YEARS=10
+```
+
 ---
 
 ## Compose AWS (`docker-compose.aws.yml`)
@@ -210,8 +221,8 @@ Só a porta **80** publicada.
 | Serviço | Função | Env / notas |
 |---------|--------|-------------|
 | `db` | Postgres 16 Alpine | `POSTGRES_*`; volume `pgdata` |
-| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR` |
-| `worker` | `python -m app.worker` | Mesmo DB/S3; `RUN_SEED=false` |
+| `api` | FastAPI | `DATABASE_URL`, `JWT_ACCESS_SECRET`, `STORAGE_BACKEND=s3`, `S3_UPLOADS_BUCKET`, `AWS_REGION`, `WHATSAPP_GATEWAY`, `RUN_SEED`, `UPLOADS_DIR`, opcionais `PDF_SIGNING_P12_B64`/`PDF_SIGNING_P12_PASSWORD`, `RETENTION_YEARS`, opcional `SETTINGS_ENCRYPTION_KEY` |
+| `worker` | `python -m app.worker` | Mesmo DB/S3, `JWT_ACCESS_SECRET` e `SETTINGS_ENCRYPTION_KEY` (lê o token do WhatsApp); `RUN_SEED=false` |
 | `web` | nginx SPA | `VITE_APP_VERSION`; `80:80`; proxy `/api/` → `api:3000` |
 
 Volumes: `pgdata`, `uploads` (cache local; canônico em S3 com `STORAGE_BACKEND=s3`).
