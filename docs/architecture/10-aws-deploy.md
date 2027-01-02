@@ -77,7 +77,7 @@ flowchart TB
   style Compose fill:#F1F8E9,stroke:#7CB342
 ```
 
-**Fora do escopo v1:** ALB, NAT Gateway, RDS, ECS/EKS. HTTPS: Certbot no host ou Cloudflare na frente do EIP (ADR-005) — porta 443 já liberada no SG.
+**Fora do escopo v1:** ALB, NAT Gateway, RDS, ECS/EKS, CloudFront e AWS WAF. HTTPS: Certbot no host ou Cloudflare na frente do EIP (ADR-005) — porta 443 já liberada no SG.
 
 ---
 
@@ -111,8 +111,8 @@ Internet ──► Elastic IP ──► EC2 (Docker Compose)
 | `InstanceRole` | `AWS::IAM::Role` | Managed `AmazonSSMManagedInstanceCore` + policy inline `UploadsS3` (`s3:GetObject`, `PutObject`, `DeleteObject`, `ListBucket` no bucket) |
 | `InstanceProfile` | `AWS::IAM::InstanceProfile` | Anexa a role à EC2 |
 | `SecurityGroup` | `AWS::EC2::SecurityGroup` | Ingress TCP **22** (`AllowedSshCidr`), **80** e **443** (`0.0.0.0/0`) |
-| `Instance` | `AWS::EC2::Instance` | AMI AL2023 (ARM se `t4g.*`); EBS gp3; IMDSv2 (`HttpTokens: required`, **HttpPutResponseHopLimit: 2** para containers Docker) |
-| `ElasticIP` + `EIPAssociation` | EIP VPC | IP estável |
+| `Instance` | `AWS::EC2::Instance` | AMI AL2023 (ARM se `t4g.*`); EBS gp3 20 GB, tags do projeto no disco, **DeleteOnTermination: true**; IMDSv2 (`HttpTokens: required`, **HttpPutResponseHopLimit: 2** para containers Docker) |
+| `ElasticIP` + `EIPAssociation` | EIP VPC | IP estável. IPv4 público é cobrado por hora, associado ou não |
 
 ### UserData
 
@@ -134,7 +134,7 @@ Instala Docker + binário `docker-compose`, cria `/opt/musicalizar/aws.env` com 
 |-----------|---------|------------|
 | `KeyName` | (obrigatório) | `KEY_NAME` |
 | `InstanceType` | `t4g.small` | `INSTANCE_TYPE` (`t4g.micro\|small\|medium`, `t3.small`) |
-| `VolumeSizeGiB` | `30` | só no template |
+| `VolumeSizeGiB` | `20` | só no template |
 | `AllowedSshCidr` | `0.0.0.0/0` | `ALLOWED_SSH_CIDR` |
 | `ProjectName` | `musicalizar-abda` | tags |
 
@@ -153,7 +153,7 @@ export SSH_KEY=/path/to/key.pem
 ./scripts/aws-deploy.sh status
 ./scripts/aws-deploy.sh outputs
 ./scripts/aws-deploy.sh update
-./scripts/aws-deploy.sh delete      # bucket S3 Retain
+./scripts/aws-deploy.sh delete      # stack + discos/IPs órfãos; bucket S3 Retain
 ```
 
 ### Variáveis de ambiente
@@ -254,11 +254,13 @@ Volumes: `pgdata`, `uploads` (cache local; canônico em S3 com `STORAGE_BACKEND=
 
 | Item | Nota |
 |------|------|
-| EC2 `t4g.small` | principal custo fixo |
-| EBS gp3 ~30 GB | baixo; root `DeleteOnTermination: false` |
-| EIP associada | sem taxa extra enquanto em uso |
+| EC2 `t4g.small` | principal custo fixo enquanto a aplicação estiver no ar |
+| EBS gp3 20 GB | cobrado enquanto o disco existir; o disco é apagado com a instância |
+| IPv4 público / EIP | cobrado por hora em qualquer endereço público, inclusive ocioso |
 | S3 | cents em volume ONG; bucket Retain após delete da stack |
-| Evitar | NAT (~US$32+/mês), ALB (~US$16+/mês), RDS se couber no host |
+| Evitar | NAT (~US$32+/mês), ALB (~US$16+/mês), CloudFront+WAF, RDS se couber no host |
+
+Fatura de dez/2026 (conta `486907472776`, US$ 7,87): o Musicalizar não tinha CloudFront nem WAF no template. O WAF (US$ 4,34) veio de uma distribuição CloudFront criada fora da stack. O EC2 (US$ 2,48) foi só o disco gp3 de 30 GB que ficou `available` depois do delete, porque `DeleteOnTermination` era `false`. VPC (US$ 0,09) foi IPv4 público. Contorno: HTTPS com Certbot ou Cloudflare, sem WAF da AWS; `delete` agora também varre disco e IP com a tag `Project=musicalizar-abda`.
 
 Alvo ADR-005: **dezenas de reais/mês** em `sa-east-1` com tráfego baixo.
 
@@ -272,7 +274,7 @@ Alvo ADR-005: **dezenas de reais/mês** em `sa-east-1` com tráfego baixo.
 4. Update de app: novo `bootstrap` (com `SSH_KEY`) ou SSH + `compose up -d --build` em `/opt/musicalizar/app`  
 5. Infra (tipo/SG): `./scripts/aws-deploy.sh update`  
 6. Scaling: vertical (`t4g.medium`) até justificar ALB/ECS (ADR-005)  
-7. `delete` remove a stack; **limpar bucket S3 manualmente** se desejado
+7. `delete` remove a stack e varre disco/IP órfãos do projeto; **limpar bucket S3 manualmente** se desejado. Antes de apagar a instância, faça snapshot ou `pg_dump` se o banco precisar ser guardado: o disco raiz não sobrevive mais ao terminate.
 
 ---
 

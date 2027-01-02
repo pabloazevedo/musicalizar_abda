@@ -61,7 +61,7 @@ Não exibir CPF na lista. Em edição, mascarar/ocultar PII até “Revelar dado
 
 ## AWS (baixo custo)
 
-EC2 (`t4g.small`) + EIP + Compose + Postgres no host + S3 uploads. Sem ALB/NAT/RDS na v1.
+EC2 (`t4g.small`) + EIP + Compose + Postgres no host + S3 uploads. Sem ALB/NAT/RDS/CloudFront/WAF. Disco 20 GB com `DeleteOnTermination`; `aws-deploy.sh delete` também remove disco e IP órfãos do projeto.
 
 ```bash
 ./scripts/aws-deploy.sh create|bootstrap|status

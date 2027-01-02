@@ -19,7 +19,8 @@ A aplicação já roda em Docker Compose. A implantação na AWS deve priorizar 
 | Segredos | SSM Parameter Store / env file no host (sem Secrets Manager pago além do necessário) |
 | Imagens | Build no host **ou** ECR opcional; default: `git pull` + `docker compose build` |
 | Região | **sa-east-1** |
-| HTTPS | Certbot no host **ou** proxy Cloudflare (opcional) na frente do EIP |
+| HTTPS | Certbot no host **ou** proxy Cloudflare (opcional) na frente do EIP. Sem CloudFront e sem AWS WAF |
+| Disco | gp3 20 GB, apagado junto com a instância (`DeleteOnTermination: true`) |
 
 Custo-alvo aproximado (ordem de grandeza, sa-east-1): EC2 t4g.small + EBS 20–30 GB + S3 + transferência baixa ≈ **dezenas de reais/mês**, sem ALB/NAT/RDS.
 
@@ -32,5 +33,7 @@ Custo-alvo aproximado (ordem de grandeza, sa-east-1): EC2 t4g.small + EBS 20–3
 ## Consequências
 
 - Um único ponto de falha (1 EC2); backup = snapshot EBS + dump Postgres + S3.
+- O disco raiz não fica para trás quando a stack é apagada. Guardar o banco exige snapshot ou dump antes do delete.
+- IPv4 público é cobrado enquanto existir. CloudFront+WAF não entra no desenho de baixo custo.
 - Scaling = vertical (instance type) até justificar ALB/ECS.
 - Compose local e produção compartilham a mesma topologia de serviços.

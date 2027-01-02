@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEMPLATE="$ROOT/infra/aws/cloudformation/low-cost.yml"
 STACK_NAME="${STACK_NAME:-musicalizar-abda}"
+PROJECT_TAG="${PROJECT_TAG:-musicalizar-abda}"
 AWS_REGION="${AWS_REGION:-sa-east-1}"
 INSTANCE_TYPE="${INSTANCE_TYPE:-t4g.small}"
 
@@ -17,7 +18,7 @@ Uso: $0 <create|update|bootstrap|status|outputs|delete>
   bootstrap   Copia app para o host e sobe docker-compose.aws.yml
   status      Status da stack + ping HTTP
   outputs     Imprime outputs CFN
-  delete      Remove a stack (bucket S3 é Retain)
+  delete      Remove a stack e discos/IPs órfãos do projeto (bucket S3 é Retain)
 
 Variáveis: AWS_REGION KEY_NAME STACK_NAME INSTANCE_TYPE ALLOWED_SSH_CIDR REPO_URL
 EOF
@@ -175,11 +176,40 @@ cmd_status() {
   fi
 }
 
+sweep_project_leftovers() {
+  local vol eip
+  echo "== discos e IPs órfãos de ${PROJECT_TAG} =="
+  while read -r vol; do
+    [[ -z "$vol" || "$vol" == "None" ]] && continue
+    echo "apagando volume $vol"
+    aws ec2 delete-volume --region "$AWS_REGION" --volume-id "$vol"
+  done < <(aws ec2 describe-volumes \
+    --region "$AWS_REGION" \
+    --filters "Name=tag:Project,Values=${PROJECT_TAG}" "Name=status,Values=available" \
+    --query 'Volumes[].VolumeId' \
+    --output text | tr '\t' '\n')
+
+  while read -r eip; do
+    [[ -z "$eip" || "$eip" == "None" ]] && continue
+    echo "liberando IP $eip"
+    aws ec2 release-address --region "$AWS_REGION" --allocation-id "$eip"
+  done < <(aws ec2 describe-addresses \
+    --region "$AWS_REGION" \
+    --filters "Name=tag:Project,Values=${PROJECT_TAG}" \
+    --query 'Addresses[?AssociationId==`null`].AllocationId' \
+    --output text | tr '\t' '\n')
+}
+
 cmd_delete() {
   require_aws
   echo "== delete-stack ${STACK_NAME} (S3 Retain) =="
-  aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$AWS_REGION"
-  aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME" --region "$AWS_REGION"
+  if aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$AWS_REGION" >/dev/null 2>&1; then
+    aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$AWS_REGION"
+    aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME" --region "$AWS_REGION"
+  else
+    echo "Stack ${STACK_NAME} já não existe."
+  fi
+  sweep_project_leftovers
 }
 
 main() {

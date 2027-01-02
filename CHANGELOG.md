@@ -7,6 +7,9 @@ e o projeto adota [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ## [Unreleased]
 
+### Changed
+- Deploy AWS: disco raiz de 20 GB apagado com a instância, e `aws-deploy.sh delete` remove disco e IP órfãos do projeto. HTTPS previsto com Certbot ou Cloudflare, sem CloudFront nem AWS WAF.
+
 ### Added
 - Tela **Configurações** (`/configuracoes`) com a conexão do WhatsApp: modo simulação ou envio real, pausa da fila, credenciais da Meta, modelo de mensagem, teste de conexão, mensagem de teste e resumo da fila.
 - Envio real de avisos pela WhatsApp Cloud API (Meta), com modelo aprovado ou texto livre. O worker aplica a configuração salva sem reiniciar.

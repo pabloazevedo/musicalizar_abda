@@ -42,7 +42,7 @@ Falhas encontradas pela suíte e corrigidas:
 Pendências conhecidas:
 
 - O limite de login fica em memória, então vale para uma única instância da API. Com mais réplicas, mover para Redis ou Postgres.
-- Sem HTTPS no deploy AWS atual (só porta 80). Colocar CloudFront ou ALB com ACM antes de dados reais.
+- Sem HTTPS no deploy AWS atual (só porta 80). Antes de dados reais, Certbot no host ou Cloudflare na frente do IP. CloudFront com AWS WAF ficou de fora: na fatura de dez/2026 o WAF foi o maior custo e não faz parte da stack.
 - O container da API roda como root.
 - Ainda não há refresh token nem revogação de JWT (o TTL é de 15 min, e usuário desativado perde acesso na hora porque o token é checado no banco).
 - Ainda não há DAST (ex.: OWASP ZAP) nem pentest externo.

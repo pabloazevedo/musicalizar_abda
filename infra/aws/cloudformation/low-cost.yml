@@ -20,7 +20,7 @@ Parameters:
 
   VolumeSizeGiB:
     Type: Number
-    Default: 30
+    Default: 20
     MinValue: 20
     MaxValue: 100
 
@@ -145,13 +145,16 @@ Resources:
         HttpTokens: required
         HttpPutResponseHopLimit: 2
         HttpEndpoint: enabled
+      # O disco some com a instância. DeleteOnTermination false deixou 30 GB
+      # cobrando depois que a stack foi apagada (fatura de dez/2026).
+      PropagateTagsToVolumeOnCreation: true
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
           Ebs:
             VolumeSize: !Ref VolumeSizeGiB
             VolumeType: gp3
             Encrypted: true
-            DeleteOnTermination: false
+            DeleteOnTermination: true
       UserData:
         Fn::Base64: !Sub |
           #!/bin/bash
